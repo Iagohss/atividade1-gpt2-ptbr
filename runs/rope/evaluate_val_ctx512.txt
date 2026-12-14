@@ -1,0 +1,8 @@
+checkpoint: /content/drive/MyDrive/Atividade1_checkpoints/runs/rope/final.pt
+sha256: 7b709f8db181dea6f46779c8bf56890ad6c15d9f49782cd9592ab6de105be67e
+contexto: 512
+tokens avaliados: 1575936
+bytes avaliados: 7882503
+loss: 4.229828126249258
+perplexidade: 68.70542250032763
+bpb: 1.220033319172189

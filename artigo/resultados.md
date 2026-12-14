@@ -1,13 +1,12 @@
 # Resultados dos treinos (base do artigo)
 
-Todos os números saem dos logs versionados em `runs/`, que vieram no `saidas.zip` da rodada de 2026-12-14 no Colab.
-Cada treino da Etapa 2 rodou numa sessão só, sem retomada (`passo_inicial` 0 no `ambiente.jsonl`), numa Tesla T4 com
-Python 3.13.18, torch 2.14.1+cu130, CUDA 13.0 e Triton 3.8.0. A impressão digital do código é a mesma nos quatro:
-`1c7cb7a881c688c41e31703cb6e786e90cc1714a5097a0cb966ea67c62df2cb7`. O Treino 1 oficial (`runs/vanilla/`) é da
-Etapa 1 e rodou em outra sessão, com a impressão digital `9f90b4e1…7e9f`.
-
-**O treino 4 (RoPE) ainda não rodou:** o `saidas.zip` não traz `runs/rope/`. As partes marcadas como PENDENTE se
-preenchem com a próxima rodada do notebook.
+Todos os números saem dos logs versionados em `runs/`, que vieram no `saidas.zip` das duas rodadas de 2026-12-14 no
+Colab. Cada treino rodou numa sessão só, sem retomada (`passo_inicial` 0 no `ambiente.jsonl`), numa Tesla T4 com
+Python 3.13.18, torch 2.14.1+cu130, CUDA 13.0 e Triton 3.8.0. Na 1ª rodada, os quatro treinos da Etapa 2 têm a mesma
+impressão digital do código: `1c7cb7a881c688c41e31703cb6e786e90cc1714a5097a0cb966ea67c62df2cb7`. O treino 4 (RoPE)
+rodou na 2ª, com o código do commit `d94d67b`, de impressão digital
+`9c2aa4457d04f42ec089631e9b4790f0fbcdc76c998d35ea908cb7cf2694c7e4`. O Treino 1 oficial (`runs/vanilla/`) é da Etapa 1
+e rodou em outra sessão, com a impressão digital `9f90b4e1…7e9f`.
 
 Os nomes das hipóteses são os do pré-registro: H1 a H5 de `hipoteses/etapa2.md` e H-RoPE de `hipoteses/treino4.md`.
 
@@ -20,10 +19,9 @@ Os nomes das hipóteses são os do pré-registro: H1 a H5 de `hipoteses/etapa2.m
 | Treino 2: MoE, mesmos ativos (`runs/moe_ativos/`) | 4,1034 | 60,54 | 1,1836 | 17.733.120 | 11.423.232 | 95.941 | 3,689 | 3,689 | 642 |
 | Treino 3: MoE, mesmos totais (`runs/moe_totais/`) | 4,1013 | 60,42 | 1,1830 | 11.429.376 | 9.847.296 | 151.583 | 2,130 | 2,174 | 385 |
 | Ablação: treino 3 sem a loss auxiliar (`runs/moe_totais_sem_aux/`) | 4,1185 | 61,47 | 1,1879 | 11.429.376 | 9.847.296 | 151.607 | 2,130 | 2,174 | 379 |
-| Treino 4: RoPE (`runs/rope/`) | PENDENTE | PENDENTE | PENDENTE | 11.348.480 | 11.348.480 | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
+| Treino 4: RoPE (`runs/rope/`) | 3,8707 | 47,97 | 1,1164 | 11.348.480 | 11.348.480 | 173.695 | 1,473 | 2,180 | 319 |
 
-- A tabela é a saída do `comparar.py` (README, seção 2), que lê o `log.csv` e o `parametros.json` de cada pasta. A
-  contagem do RoPE vem de `hipoteses/treino4.md`.
+- A tabela é a saída do `comparar.py` (README, seção 2), que lê o `log.csv` e o `parametros.json` de cada pasta.
 - val_loss, ppl e BPB vêm da última linha do `log.csv` (passo 1.675, 27.443.200 tokens). São iguais às linhas `loss`,
   `perplexidade` e `bpb` do `evaluate_val.txt` de cada pasta, que avalia os mesmos 1.575.936 tokens e 7.882.503 bytes do
   val.
@@ -34,8 +32,10 @@ Os nomes das hipóteses são os do pré-registro: H1 a H5 de `hipoteses/etapa2.m
   15.548.416 no treino 3 e na ablação. Os teóricos, só com os 2 especialistas escolhidos: 15.548.416 no treino 2 e
   12.402.688 no treino 3.
 - O mesmo vanilla rodou a 213.840 tokens/s na sessão da Etapa 1 e a 174.248 na sessão dos MoE (0,815×). Por isso a H3
-  compara o custo contra o `vanilla_etapa2`. A loss e o BPB do Treino 1 continuam sendo os de `runs/vanilla/`.
-- Menor BPB de validação: o treino 3 (1,1830). O `final.pt` dele está versionado em `runs/moe_totais/`.
+  compara o custo contra o `vanilla_etapa2`. A loss e o BPB do Treino 1 continuam sendo os de `runs/vanilla/`. O RoPE
+  rodou na 2ª rodada, noutra sessão, e por isso os tokens/s e o tempo dele não entram nessa comparação.
+- Menor BPB de validação: o treino 4, RoPE (1,1164). Entre os MoE, o menor é o do treino 3 (1,1830). Os `final.pt` dos
+  dois estão versionados, em `runs/rope/` e `runs/moe_totais/`.
 
 ## 2. Divergência
 
@@ -50,28 +50,28 @@ e "menor val_loss" do `comparar.py`).
 | `moe_ativos` | não | 4,1034 | 4,1034 | não |
 | `moe_totais` | não | 4,1013 | 4,1013 | não |
 | `moe_totais_sem_aux` | não | 4,1185 | 4,1185 | não |
-| `rope` | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
+| `rope` | não | 3,8707 | 3,8707 | não |
 
 Nenhum treino divergiu. As 175 linhas de cada `log.csv` têm train_loss finita, e a val_loss cai a cada um dos 10 pontos
-de validação nas cinco execuções. O LR de reserva não rodou.
+de validação nas seis execuções. O LR de reserva não rodou.
 
 ## 3. Val_loss nos 10 pontos de validação
 
 Coluna `val_loss` do `log.csv`, nas linhas dos pontos `k · 1.675 // 10`. Os lotes e os tokens de cada ponto são os
 mesmos em todas as execuções.
 
-| ponto | passo | tokens (milhões) | `vanilla` | `vanilla_etapa2` | `moe_ativos` | `moe_totais` | `moe_totais_sem_aux` |
-|---|---|---|---|---|---|---|---|
-| 1 | 167 | 2,74 | 5,8429 | 5,8387 | 5,8103 | 5,8189 | 5,8665 |
-| 2 | 335 | 5,49 | 5,2792 | 5,2628 | 5,2852 | 5,2370 | 5,2603 |
-| 3 | 502 | 8,22 | 4,9222 | 4,8933 | 4,9659 | 4,9182 | 4,9091 |
-| 4 | 670 | 10,98 | 4,6660 | 4,6465 | 4,6901 | 4,6341 | 4,6338 |
-| 5 | 837 | 13,71 | 4,4869 | 4,4736 | 4,5051 | 4,4479 | 4,4621 |
-| 6 | 1.005 | 16,47 | 4,3472 | 4,3361 | 4,3558 | 4,3137 | 4,3304 |
-| 7 | 1.172 | 19,20 | 4,2439 | 4,2297 | 4,2397 | 4,2136 | 4,2314 |
-| 8 | 1.340 | 21,95 | 4,1669 | 4,1553 | 4,1563 | 4,1444 | 4,1624 |
-| 9 | 1.507 | 24,69 | 4,1254 | 4,1143 | 4,1139 | 4,1093 | 4,1268 |
-| 10 | 1.675 | 27,44 | 4,1155 | 4,1039 | 4,1034 | 4,1013 | 4,1185 |
+| ponto | passo | tokens (milhões) | `vanilla` | `vanilla_etapa2` | `moe_ativos` | `moe_totais` | `moe_totais_sem_aux` | `rope` |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 167 | 2,74 | 5,8429 | 5,8387 | 5,8103 | 5,8189 | 5,8665 | 5,3374 |
+| 2 | 335 | 5,49 | 5,2792 | 5,2628 | 5,2852 | 5,2370 | 5,2603 | 4,7287 |
+| 3 | 502 | 8,22 | 4,9222 | 4,8933 | 4,9659 | 4,9182 | 4,9091 | 4,4659 |
+| 4 | 670 | 10,98 | 4,6660 | 4,6465 | 4,6901 | 4,6341 | 4,6338 | 4,2967 |
+| 5 | 837 | 13,71 | 4,4869 | 4,4736 | 4,5051 | 4,4479 | 4,4621 | 4,1714 |
+| 6 | 1.005 | 16,47 | 4,3472 | 4,3361 | 4,3558 | 4,3137 | 4,3304 | 4,0691 |
+| 7 | 1.172 | 19,20 | 4,2439 | 4,2297 | 4,2397 | 4,2136 | 4,2314 | 3,9796 |
+| 8 | 1.340 | 21,95 | 4,1669 | 4,1553 | 4,1563 | 4,1444 | 4,1624 | 3,9157 |
+| 9 | 1.507 | 24,69 | 4,1254 | 4,1143 | 4,1139 | 4,1093 | 4,1268 | 3,8793 |
+| 10 | 1.675 | 27,44 | 4,1155 | 4,1039 | 4,1034 | 4,1013 | 4,1185 | 3,8707 |
 
 Diferenças ponto a ponto (positivo: a primeira execução está pior):
 
@@ -83,14 +83,17 @@ Diferenças ponto a ponto (positivo: a primeira execução está pior):
 | `moe_ativos` − `vanilla_etapa2` | -0,0284 | +0,0224 | +0,0726 | +0,0436 | +0,0315 | +0,0197 | +0,0100 | +0,0009 | -0,0003 | -0,0006 |
 | `moe_totais` − `vanilla_etapa2` | -0,0198 | -0,0258 | +0,0249 | -0,0124 | -0,0257 | -0,0224 | -0,0161 | -0,0110 | -0,0050 | -0,0027 |
 | `moe_totais_sem_aux` − `moe_totais` | +0,0476 | +0,0232 | -0,0091 | -0,0003 | +0,0142 | +0,0167 | +0,0178 | +0,0181 | +0,0175 | +0,0172 |
+| `rope` − `vanilla` | -0,5055 | -0,5505 | -0,4562 | -0,3693 | -0,3155 | -0,2782 | -0,2643 | -0,2512 | -0,2461 | -0,2449 |
+| `rope` − `vanilla_etapa2` | -0,5013 | -0,5341 | -0,4274 | -0,3498 | -0,3022 | -0,2670 | -0,2501 | -0,2397 | -0,2350 | -0,2333 |
 
-As cinco execuções terminam numa faixa de 0,0172 de val_loss (de 4,1013 a 4,1185). As duas execuções do vanilla diferem
-em 0,0116 no fim e ficam separadas em todos os 10 pontos.
+Os cinco treinos com o `pos_emb` aprendido terminam numa faixa de 0,0172 de val_loss (de 4,1013 a 4,1185). As duas
+execuções do vanilla diferem em 0,0116 no fim e ficam separadas em todos os 10 pontos. O RoPE termina em 3,8707, 0,2306
+abaixo do melhor deles (o treino 3), e fica abaixo do vanilla em todos os 10 pontos.
 
 ## 4. Vereditos das hipóteses
 
 Critérios pré-registrados: empate quando |Δval_loss| < 0,01; pela nota do pré-registro, com uma seed só, diferenças
-entre 0,01 e 0,02 pedem apoio na forma das curvas (Kaplan et al. estimam ~0,02 entre seeds). H1 e H2 têm como
+entre 0,01 e 0,02 pedem apoio na forma das curvas (Kaplan et al. estimam ~0,02 entre seeds). H1, H2 e H-RoPE têm como
 referência o Treino 1 oficial (4,1155). A H3 compara contra o `vanilla_etapa2`.
 
 ### H1. Com os mesmos ativos, o MoE é melhor que o vanilla: confirmada pelo intervalo, sem apoio das curvas
@@ -192,12 +195,27 @@ Tipo de token (confirmada):
 - A área carrega pouca informação sobre o roteamento: a NMI entre área e especialista fica em no máximo 0,0046 no
   treino 2 e 0,0076 no treino 3, em todas as camadas e agrupamentos.
 
-### H-RoPE: PENDENTE
+### H-RoPE. O RoPE é melhor em 256 e não extrapola: (a) melhor, mas fora do intervalo; (b) confirmada
 
-- (a) Previsto: val_loss do RoPE em 256 entre 4,015 e 4,105 (BPB entre 1,158 e 1,184), de 0,01 a 0,10 abaixo do
-  vanilla (4,1155).
-- (b) Previsto: sobre a val_loss do próprio RoPE em 256, uma subida de +0,03 a +0,6 em 512 e de +0,25 a +1,5 em 1024.
-- Os números saem de `runs/rope/evaluate_val_ctx<N>.txt` (seção 7).
+Parte (a):
+- Previsto: val_loss do RoPE em 256 entre 4,015 e 4,105 (BPB entre 1,158 e 1,184), de 0,01 a 0,10 abaixo do vanilla.
+- Medido: 3,8707 (BPB 1,1164), 0,2449 abaixo do vanilla. O RoPE é melhor, como previsto, mas o ganho é 2,4 vezes o maior
+  ganho previsto, e o valor fica fora do intervalo, do lado de baixo. O pré-registro lista o que refuta a parte (a):
+  empate, RoPE pior que o vanilla ou treino que diverge. Nada disso aconteceu.
+- Contra o `vanilla_etapa2`, a diferença é de 0,2333, cerca de 20 vezes a diferença entre as duas execuções do vanilla
+  (0,0116).
+- O RoPE fica abaixo do vanilla nos 10 pontos de validação. A diferença diminui do ponto 2 (−0,5505) até o fim
+  (−0,2449). No ponto 6 (passo 1.005, 60% dos tokens), o RoPE já fica abaixo da val_loss final do vanilla.
+
+Parte (b):
+- Previsto: sobre a val_loss do próprio RoPE em 256, uma subida de +0,03 a +0,6 em 512 e de +0,25 a +1,5 em 1024, com
+  a loss de 1024 acima da de 512.
+- Medido: +0,3592 em 512 (4,2298) e +0,7714 em 1024 (4,6420). A loss de 1024 passa a de 512 em 0,4122. Confirmada.
+- Em 512, o RoPE já fica 0,1143 acima do vanilla em 256.
+- As duas subidas ficam dentro das faixas do rotary nas tabelas do ALiBi citadas no pré-registro: de +0,05 a +0,48 em
+  ~2L e de +0,36 a +0,83 em ~4L.
+
+Os números da parte (b) saem de `runs/rope/evaluate_val_ctx<N>.txt` (seção 7).
 
 ### Conferências pré-registradas (não são hipóteses)
 
@@ -211,8 +229,9 @@ Tipo de token (confirmada):
 ## 5. Amostras dos 3 prompts fixos
 
 O `train.py` gera as amostras no fim do treino, com decodificação gulosa de 50 tokens. Em todas as execuções o texto cai
-em laços de repetição ("a partir da década de 1980", "a violência doméstica", "a qualidade da água"), como no vanilla.
-As amostras não separam os modelos.
+em laços de repetição em pelo menos um prompt ("a partir da década de 1980", "a violência doméstica", "a qualidade da
+água", "de controle de sistemas"). O RoPE repete menos nos prompts 2 e 3, mas três amostras gulosas não bastam para
+separar os modelos.
 
 `runs/vanilla/amostras.txt`:
 
@@ -297,7 +316,24 @@ Este trabalho tem como objetivo geral analisar a importância da formação de p
 No contexto brasileiro, a partir da década de 1980, a partir da década de 1980, a partir da década de 1980, a partir da década de 1980, a partir da década de 1980, a partir da década de 1980, a partir da década de 1980, a
 ```
 
-`runs/rope/amostras.txt`: PENDENTE.
+`runs/rope/amostras.txt`:
+
+```
+--- Nos últimos anos,
+Nos últimos anos, a utilização de técnicas de sensoriamento remoto, como a técnica de controle de sistemas de controle de sistemas de controle de sistemas de controle de sistemas de controle de sistemas de controle de sistemas de controle de sistemas de controle de sistemas de controle de sistemas de controle de
+
+--- Este trabalho tem como objetivo
+Este trabalho tem como objetivo geral analisar a percepção dos estudantes universitários em relação ao ensino de literatura infantil e a importância da ludicidade na formação de professores de Língua Portuguesa no ensino de Língua Portuguesa.
+
+1.1 Objetivos
+
+1.1.1 Objetivo Geral
+
+Avaliar
+
+--- No contexto brasileiro,
+No contexto brasileiro, a educação é um dos principais desafios enfrentados pelos professores, pois é uma prática que se torna um desafio para a formação de professores, pois, a escola é um espaço de aprendizagem que se torna um espaço de aprendizagem mais significativo e que seja capaz de promover
+```
 
 ## 6. O que o `analise.md` de cada MoE mostra
 
@@ -320,16 +356,17 @@ Exemplos de especialistas, pelos tokens de maior lift (1ª escolha):
 Na ablação, os lifts mais altos (20,8 em número e 12,9 em citação) vêm de especialistas quase vazios, com 0,2% e 0,1%
 dos tokens. Os desvios por área, de até 8,6, vêm do mesmo efeito: com tão poucos tokens, esses números pesam pouco.
 
-## 7. Extrapolação do RoPE: PENDENTE
+## 7. Extrapolação do RoPE
 
-| Contexto | val_loss | BPB | Δ sobre o contexto 256 | Previsto (H-RoPE) | Veredito |
-|---|---|---|---|---|---|
-| 256 | PENDENTE | PENDENTE | — | 4,015 a 4,105 (BPB 1,158 a 1,184) | PENDENTE |
-| 512 | PENDENTE | PENDENTE | PENDENTE | +0,03 a +0,6 | PENDENTE |
-| 1024 | PENDENTE | PENDENTE | PENDENTE | +0,25 a +1,5 | PENDENTE |
+| Contexto | val_loss | ppl | BPB | Δ sobre o contexto 256 | Previsto (H-RoPE) | Veredito |
+|---|---|---|---|---|---|---|
+| 256 | 3,8707 | 47,97 | 1,1164 | — | 4,015 a 4,105 (BPB 1,158 a 1,184) | melhor que o previsto, fora do intervalo |
+| 512 | 4,2298 | 68,71 | 1,2200 | +0,3592 | +0,03 a +0,6 | dentro |
+| 1024 | 4,6420 | 103,75 | 1,3389 | +0,7714 | +0,25 a +1,5 | dentro |
 
-Origem: linhas `loss` e `bpb` de `runs/rope/evaluate_val_ctx<N>.txt`. Nos três contextos, as janelas cobrem os mesmos
-1.575.936 tokens do val. Para comparar: o vanilla em 256 tem 4,1155 (BPB 1,1871) e não roda acima de 256.
+Origem: linhas `loss`, `perplexidade` e `bpb` de `runs/rope/evaluate_val_ctx<N>.txt`. O contexto 256 repete o
+`evaluate_val.txt` e a última linha do `log.csv`. Nos três contextos, as janelas cobrem os mesmos 1.575.936 tokens e
+7.882.503 bytes do val. Para comparar: o vanilla em 256 tem 4,1155 (BPB 1,1871) e não roda acima de 256.
 
 ## 8. Conferência compile × eager dos MoE (para as Limitações)
 
@@ -346,8 +383,7 @@ Origem: linhas `loss` e `bpb` de `runs/rope/evaluate_val_ctx<N>.txt`. Nos três 
 
 ## 9. Figuras e tabelas prontas
 
-- `runs/comparacao/curvas.png`: loss de treino e de validação, LR e norma do gradiente das cinco execuções. Ainda não tem
-  o RoPE; a próxima rodada a refaz com ele.
+- `runs/comparacao/curvas.png`: loss de treino e de validação, LR e norma do gradiente das seis execuções, com o RoPE.
 - `runs/moe_ativos/analise/utilizacao.png`, `runs/moe_totais/analise/utilizacao.png` e
   `runs/moe_totais_sem_aux/analise/utilizacao.png`: a utilização dos especialistas ao longo do treino.
 - `runs/vanilla/curvas.png`: as curvas do Treino 1.

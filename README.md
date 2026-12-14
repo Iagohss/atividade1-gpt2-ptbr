@@ -11,8 +11,8 @@ o `benchmark.py` (tokens/s e memória de pico antes e depois), a varredura de `p
 treino com retomada, o `evaluate.py`, os testes e o roteiro do Colab/Kaggle. **Etapa 2** (treinos 2 e 3, Mixture of
 Experts): treinada na T4 em 2026-12-14, com as hipóteses pré-registradas em `hipoteses/etapa2.md`; os resultados
 estão na seção 10 e em `artigo/resultados.md`. **Treino 4** (RoPE no lugar do embedding posicional aprendido):
-implementado, com a hipótese pré-registrada em `hipoteses/treino4.md`; o treino e a extrapolação vêm na próxima
-rodada do notebook.
+treinado na T4 em 2026-12-14, com a hipótese pré-registrada em `hipoteses/treino4.md`; os resultados e a extrapolação
+estão na seção 11 e em `artigo/resultados.md`.
 
 ## 1. Ambiente e corpus
 
@@ -128,20 +128,20 @@ utilização ao longo do treino (`utilizacao.png`) e os números (`analise.json`
 |---|---|---|---|---|
 | Treino 1: vanilla otimizado | `runs/vanilla/final.pt` | `e0161334c4cfee5f1559cae2bbbd8a0cbe67faa239a49ef18b66eaf8d3a92d27` | 1,1871 | a liberar |
 | Treino 2: MoE, mesmos parâmetros ativos | `runs/moe_ativos/final.pt` | `ffe69de94f1d6134ac744989a9aabf23bd860e648fe7eb34d8aa194bfa1e75a6` | 1,1836 | a liberar |
-| Treino 3: MoE, mesmos parâmetros totais (melhor modelo) | `runs/moe_totais/final.pt` | `466626611307763e4aae403b2420ad7408d9e68fe13654fcfb0b5ff102191221` | 1,1830 | a liberar |
+| Treino 3: MoE, mesmos parâmetros totais (melhor MoE) | `runs/moe_totais/final.pt` | `466626611307763e4aae403b2420ad7408d9e68fe13654fcfb0b5ff102191221` | 1,1830 | a liberar |
 | Ablação: treino 3 sem a loss de balanceamento | `runs/moe_totais_sem_aux/final.pt` | `86cb23b3d0584e44d363920464cdbb941a04732e0fc95d3792ea543b22d53eef` | 1,1879 | — |
 | Vanilla da mesma sessão dos MoE (só custo) | `runs/vanilla_etapa2/final.pt` | `a29df01f3e8f8c5316828abc483b4eda999539ff8b190b847c9c3bcdbe73937b` | 1,1837 | — |
-| Treino 4: RoPE | `runs/rope/final.pt` | (próxima rodada) | (próxima rodada) | a liberar |
+| Treino 4: RoPE (melhor modelo) | `runs/rope/final.pt` | `7b709f8db181dea6f46779c8bf56890ad6c15d9f49782cd9592ab6de105be67e` | 1,1164 | a liberar |
 | LR de reserva (só se o treino 2 ou o 3 divergir) | — | não rodou: nenhum treino divergiu | — | — |
 
 Treino 1: gerado por `configs/varredura_lr/peak_6.4e-3.toml` em `runs/peak_6.4e-3/`, de conteúdo idêntico ao da
 `configs/vanilla.toml`. O BPB de validação é a linha `bpb` de `runs/vanilla/evaluate_val.txt`. O BPB de teste sai
 quando o conjunto de teste for liberado; ele não tem o viés da escolha do `peak_lr` pela validação.
 
-Treinos 2 e 3, ablação e vanilla da mesma sessão: rodada de 2026-12-14 no Colab. O BPB de validação é a linha `bpb` do
-`evaluate_val.txt` de cada pasta. O repositório guarda o `final.pt` do vanilla e o do melhor modelo, o treino 3 (menor
-BPB de validação). Os outros ficam no Drive, em `MyDrive/Atividade1_checkpoints/runs/<nome>/final.pt`, e se conferem
-com o `final.sha256` versionado na pasta de cada um.
+Treinos 2 e 3, ablação e vanilla da mesma sessão: 1ª rodada de 2026-12-14 no Colab; treino 4: 2ª rodada, no mesmo dia.
+O BPB de validação é a linha `bpb` do `evaluate_val.txt` de cada pasta. O repositório guarda o `final.pt` do vanilla, o
+do treino 3 (o melhor MoE) e o do treino 4 (o menor BPB de validação). Os outros ficam no Drive, em
+`MyDrive/Atividade1_checkpoints/runs/<nome>/final.pt`, e se conferem com o `final.sha256` versionado na pasta de cada um.
 
 ## 4. Desvios em relação ao livro e ao Apêndice D
 
@@ -459,7 +459,7 @@ especialização por área, com P(e|c)/P(e), a informação mútua normalizada e
 P_esperado(e|c) = Σ_tok P(tok|c) · P(e|tok), que separa o efeito de área do efeito de vocabulário.
 
 **Resultados** (rodada de 2026-12-14; os vereditos, as curvas ponto a ponto, as amostras e a análise dos especialistas
-estão em `artigo/resultados.md`). Tabela do `comparar.py` (seção 2), ainda sem o RoPE:
+estão em `artigo/resultados.md`). Tabela do `comparar.py` (seção 2), com o treino 4 (seção 11):
 
 | execução | val_loss final | val_ppl final | val_bpb final | menor val_loss | tokens/s (mediana) | pico do treino (GiB) | pico da execução (GiB) | tempo_s | parâmetros totais | ativos por token | FFN totais | FFN ativos | FLOPs/token teóricos | FLOPs/token executados |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -468,6 +468,7 @@ estão em `artigo/resultados.md`). Tabela do `comparar.py` (seção 2), ainda se
 | moe_ativos | 4,1034 | 60,54 | 1,1836 | 4,1034 | 95.941 | 3,689 | 3,689 | 642 | 17.733.120 | 11.423.232 | 8.421.376 | 2.111.488 | 15.548.416 | 28.131.328 |
 | moe_totais | 4,1013 | 60,42 | 1,1830 | 4,1013 | 151.583 | 2,130 | 2,174 | 385 | 11.429.376 | 9.847.296 | 2.117.632 | 535.552 | 12.402.688 | 15.548.416 |
 | moe_totais_sem_aux | 4,1185 | 61,47 | 1,1879 | 4,1185 | 151.607 | 2,130 | 2,174 | 379 | 11.429.376 | 9.847.296 | 2.117.632 | 535.552 | 12.402.688 | 15.548.416 |
+| rope | 3,8707 | 47,97 | 1,1164 | 3,8707 | 173.695 | 1,473 | 2,180 | 319 | 11.348.480 | 11.348.480 | 2.102.272 | 2.102.272 | 15.532.032 | 15.532.032 |
 
 ![Curvas dos treinos: loss de treino e de validação, LR e norma do gradiente](runs/comparacao/curvas.png)
 
@@ -482,3 +483,23 @@ estão em `artigo/resultados.md`). Tabela do `comparar.py` (seção 2), ainda se
   critério.
 - O vanilla rodado de novo na sessão dos MoE terminou 0,0116 abaixo do oficial, e a conferência pré-registrada pedia
   menos de 0,01. Essa é a diferença entre duas execuções da mesma config na T4, do tamanho das diferenças das H1 e H2.
+
+## 11. Treino 4: RoPE
+
+O `pos_emb` aprendido dá lugar ao RoPE (`configs/rope.toml`; código na seção 5), com o pipeline, o cronograma, a seed e
+os lotes do Treino 1. O treino usa contexto 256. A avaliação usa 256, 512 e 1024 tokens (`runs/rope/evaluate_val_ctx<N>.txt`),
+sempre nos mesmos 1.575.936 tokens do val:
+
+| Contexto | val_loss | perplexidade | BPB | Subida sobre 256 |
+|---|---|---|---|---|
+| 256 | 3,8707 | 47,97 | 1,1164 | — |
+| 512 | 4,2298 | 68,71 | 1,2200 | +0,3592 |
+| 1024 | 4,6420 | 103,75 | 1,3389 | +0,7714 |
+
+- Em 256, o RoPE termina 0,2449 abaixo do vanilla (4,1155) e fica abaixo dele nos 10 pontos de validação. Tem o menor
+  BPB de validação de todos os treinos, e o `final.pt` dele está versionado.
+- H-RoPE (`hipoteses/treino4.md`), parte (a): o RoPE é melhor, como previsto, mas fora do intervalo de 4,015 a 4,105. O
+  ganho é 2,4 vezes o maior previsto.
+- Parte (b), confirmada: a loss sobe +0,3592 em 512 e +0,7714 em 1024, dentro dos intervalos (+0,03 a +0,6 e +0,25 a
+  +1,5). Já em 512, o RoPE fica pior que o vanilla em 256.
+- Detalhes em `artigo/resultados.md`.
