@@ -10,9 +10,6 @@
 
 \sloppy
 
-% Um resultado que ainda falta. Cada uso tem também o comentário % RESULTADOS, para achar com grep.
-\newcommand{\resultado}[1]{\textbf{[RESULTADOS: #1]}}
-\newcommand{\pend}{\textbf{??}}
 % Figura de artigo/figuras.py, na pasta figuras/; enquanto o PDF não existe, um quadro marca o lugar.
 \newcommand{\figura}[1]{\IfFileExists{figuras/#1}{\includegraphics[width=\textwidth]{figuras/#1}}%
   {\fbox{\parbox[c][3.5cm][c]{.95\textwidth}{\centering figuras/#1: rode python artigo/figuras.py}}}}
@@ -30,21 +27,22 @@
 \maketitle
 
 \begin{abstract}
-  We train an 11-million-parameter GPT-2 from scratch on Portuguese academic texts with a fixed budget of 27.4
-  million tokens and test, against hypotheses registered before training, a Mixture of Experts (8 experts, top-2)
-  with the dense model's active or total parameters, and RoPE in place of learned positions. Both MoE models end
-  0.012 and 0.014 below the dense model in validation loss, the size of the 0.012 gap between two dense runs. With equal
-  active parameters the MoE trains at 0.55 times the dense throughput; without the balancing loss its routing
-  collapses. \resultado{one sentence on RoPE}. % RESULTADOS
+  We train an 11-million-parameter GPT-2 from scratch on Portuguese academic texts with 27.4 million tokens and
+  test, against hypotheses registered before training, a Mixture of Experts (8 experts, top-2) with the dense
+  model's active or total parameters, and RoPE in place of learned positions. Both MoE models end 0.012 and 0.014
+  below the dense model in validation loss, the size of the gap between two dense runs; with equal active
+  parameters the MoE trains at 0.55 times the dense throughput, and without the balancing loss its routing
+  collapses. RoPE ends 0.245 below the dense model at 256 tokens, and its loss rises by 0.36 and 0.77 at 512 and
+  1024 tokens.
 \end{abstract}
 
 \begin{resumo}
-  Treinamos do zero um GPT-2 de 11 milhões de parâmetros em textos acadêmicos da UFCG, com orçamento fixo de 27,4
-  milhões de tokens, e testamos, contra hipóteses registradas antes dos treinos, um Mixture of Experts (8
-  especialistas, top-2) com os parâmetros ativos ou os totais do modelo denso e o RoPE no lugar do embedding
-  posicional aprendido. Os dois MoE terminam 0,012 e 0,014 abaixo do denso em loss de validação, o tamanho
-  da diferença de 0,012 entre duas execuções do denso. Com os mesmos ativos, o MoE treina a 0,55 vez os tokens/s do
-  denso; sem a loss de balanceamento, o roteamento colapsa. \resultado{uma frase sobre o RoPE}. % RESULTADOS
+  Treinamos do zero um GPT-2 de 11 milhões de parâmetros em textos acadêmicos da UFCG, com 27,4 milhões de tokens,
+  e testamos, contra hipóteses registradas antes, um Mixture of Experts (8 especialistas, top-2) com os parâmetros
+  ativos ou os totais do modelo denso e o RoPE no lugar do embedding posicional aprendido. Os dois MoE terminam
+  0,012 e 0,014 abaixo do denso em loss de validação, o tamanho da diferença entre duas execuções do denso; com os
+  mesmos ativos, o MoE treina a 0,55 vez os tokens/s do denso, e sem a loss de balanceamento o roteamento colapsa.
+  O RoPE termina 0,245 abaixo do denso em 256 tokens, e a loss dele sobe 0,36 em 512 tokens e 0,77 em 1024.
 \end{resumo}
 
 \section{Introdução}
@@ -64,16 +62,17 @@ logs estão em \url{https://github.com/iagohss/atividade1-gpt2-ptbr}.
 
 O GPT-2 \cite{radford2019language}, um Transformer \cite{vaswani2017attention} só de decodificador, é o modelo do
 livro de Raschka, com embedding posicional aprendido e FFN com GELU; o Apêndice D do livro acrescenta ao treino o
-warmup, o decaimento por cosseno e o corte da norma do gradiente.
+warmup \cite{goyal2017accurate}, o decaimento por cosseno \cite{loshchilov2017sgdr} e o corte da norma do gradiente
+\cite{pascanu2013difficulty}.
 
 No MoE original \cite{jacobs1991adaptive}, uma rede de gating escolhe o especialista de cada caso. O MoE
-esparso \cite{shazeer2017outrageously} escolhe os $k$ de maior peso entre milhares e acrescenta perdas de
-balanceamento, porque o roteador tende a favorecer os mesmos especialistas, num desequilíbrio que se reforça. O
+esparso \cite{shazeer2017outrageously} escolhe os $k$ melhores entre milhares e acrescenta perdas de balanceamento,
+porque o roteador tende a favorecer os mesmos especialistas, num desequilíbrio que se reforça. O
 GShard \cite{lepikhin2020gshard} levou o MoE ao Transformer, com top-2; o Switch Transformer \cite{fedus2022switch}
 usa top-1, a perda auxiliar $\alpha N \sum_i f_i P_i$, com $\alpha = 10^{-2}$, e o roteador em fp32; o ST-MoE
 \cite{zoph2022stmoe} acrescentou a router z-loss e achou especialistas de pontuação, números e nomes próprios. O
 Mixtral \cite{jiang2024mixtral} usa 8 especialistas com top-2 e não achou especialistas por tema, e o Qwen3
-\cite{yang2025qwen3} usa 128, com 8 ativos por token; o código do livro segue essa linha. Leis
+\cite{yang2025qwen3} usa 128, com 8 ativos por token. Leis
 de escala \cite{kaplan2020scaling} relacionam a loss aos parâmetros sem embeddings e aos tokens de treino, e, em
 modelos roteados \cite{clark2022unified}, o ganho do roteamento diminui quando o modelo base cresce.
 
@@ -107,15 +106,13 @@ intervalos e os dois vereditos; as H2 a H4 são as H3 a H5 dele, e a H5 vem do s
   extrapola para 512 e 1024 \cite{press2022train}.
 \end{itemize}
 
-Diferenças de loss abaixo de 0,01 são empate, e as de até 0,02, perto da variação entre sementes
-\cite{kaplan2020scaling}, pedem o apoio das curvas. Uma execução diverge se a loss fica não finita ou se a loss de
-validação final passa da menor; uma camada colapsa se, em dois pontos de validação seguidos, a entropia
-normalizada da carga da 1ª escolha fica abaixo de 0,5 ou um especialista recebe menos de 1\% dos tokens. Há
-especialização por tipo de token com lift $P(\mathrm{cat} \mid e)/P(\mathrm{cat}) \geq 2$ numa categoria com 1\% ou
-mais dos tokens do val (citação no formato (AUTOR, ano), número, pontuação ou palavra funcional), e por área
-com $|P(e \mid c)/P_{\mathrm{esp}}(e \mid c) - 1| \geq 0{,}1$ em áreas com 20 documentos ou mais (os 11 centros,
-grupos de centros e macroáreas por curso), onde
-$P_{\mathrm{esp}}(e \mid c) = \sum_t P(t \mid c)\, P(e \mid t)$ é a parte explicada pelo vocabulário.
+Pelos critérios registrados, diferenças de loss abaixo de 0,01 são empate, e as de até 0,02, perto da variação entre
+sementes \cite{kaplan2020scaling}, pedem o apoio das curvas. Uma camada colapsa se, em dois pontos de validação
+seguidos, a entropia normalizada da carga fica abaixo de 0,5 ou um especialista recebe menos de 1\% dos tokens. Há
+especialização por tipo de token com lift $P(\mathrm{cat} \mid e)/P(\mathrm{cat}) \geq 2$ (citação no formato
+(AUTOR, ano), número, pontuação ou palavra funcional) e por área com desvio
+$|P(e \mid c)/P_{\mathrm{esp}}(e \mid c) - 1| \geq 0{,}1$, onde $P_{\mathrm{esp}}(e \mid c) = \sum_t P(t \mid c)\,
+P(e \mid t)$ é a parte explicada pelo vocabulário (áreas: centros, grupos de centros e macroáreas por curso).
 
 \begin{table}[t]
 \centering
@@ -140,8 +137,8 @@ H3 & sem a aux.: pior camada 0,1 ou mais abaixo; loss de 0,01 abaixo a 0,04 acim
   0,167, contra 0,999; $+$0,017 & confirmada \\
 H4 & tipo de token: lift de 2 ou mais em alguma categoria & 22, 26 e 20 pares & confirmada \\
 H4 & área: nenhum par passa do critério depois do controle & desvio de até 0,249 e 0,451 & refutada \\
-H5 (a) & RoPE em 256 tokens: loss de 4,015 a 4,105 & \pend & \pend \\ % RESULTADOS
-H5 (b) & subida de 0,03 a 0,6 em 512 tokens e de 0,25 a 1,5 em 1024 & \pend & \pend \\ % RESULTADOS
+H5 (a) & RoPE em 256 tokens: loss de 4,015 a 4,105 & 3,8707 ($-$0,245) & fora do intervalo, ganho maior \\
+H5 (b) & subida de 0,03 a 0,6 em 512 tokens e de 0,25 a 1,5 em 1024 & $+$0,359 e $+$0,771 & confirmada \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -154,8 +151,8 @@ O corpus tem as introduções de 23.026 trabalhos acadêmicos da UFCG, de 11 cen
 treino tem uma época de 1.675 passos de $64 \times 256$ tokens (27,4 milhões), com a semente 123 e a mesma ordem
 de lotes. A cada 10\% do treino, a loss de validação percorre todo o val (1.575.936 tokens) e dá a perplexidade e
 o $\mathrm{BPB} = \mathrm{loss} \cdot \mathrm{tokens} / (\mathrm{bytes} \cdot \ln 2) = 0{,}28844 \times
-\mathrm{loss}$. Tokens/s, memória de pico e tempo variam entre sessões do Colab, e por isso os MoE são comparados
-nessas medidas com um vanilla treinado de novo na mesma sessão. Todo número do artigo sai de um log versionado.
+\mathrm{loss}$. Tokens/s e tempo variam entre sessões do Colab, e por isso os MoE são comparados no custo com um
+vanilla treinado de novo na mesma sessão. Todo número do artigo sai de um log versionado.
 
 O vanilla é o GPTModel do livro com 4 camadas, 4 cabeças, dimensão 256, contexto de 256 tokens, vocabulário de 16
 mil, dropout de 0,1 e cabeça sem pesos compartilhados: 11.414.016 parâmetros, 18\% no FFN e 72\% nos embeddings e
@@ -182,7 +179,8 @@ o tamanho do seu embedding posicional.
 
 \begin{table}[t]
 \centering
-\caption{Execuções comparadas. Os ativos por token excluem os 6 especialistas não escolhidos em cada camada. FLOPs
+\caption{Execuções comparadas. Os ativos por token excluem os 6 especialistas não escolhidos em cada camada. Os
+  ativos do treino 2 e os totais do treino 3 passam os do vanilla em 9.216 e 15.360: o roteador e os biases. FLOPs
   de forward por token teóricos (só os 2 especialistas escolhidos) e executados (os 8, pelo despacho denso).}
 \label{tab:variantes}
 \small
@@ -194,49 +192,44 @@ Treino 1: vanilla & 1.024 & 11.414.016 & 11.414.016 & 15,53 M / 15,53 M \\
 Treino 2: MoE, mesmos ativos & 512 & 17.733.120 & 11.423.232 & 15,55 M / 28,13 M \\
 Treino 3: MoE, mesmos totais & 128 & 11.429.376 & 9.847.296 & 12,40 M / 15,55 M \\
 Ablação: treino 3 sem a aux. & 128 & 11.429.376 & 9.847.296 & 12,40 M / 15,55 M \\
-Treino 4: RoPE & 1.024 & 11.348.480 & 11.348.480 & \pend \\ % RESULTADOS: runs/rope/parametros.json
+Treino 4: RoPE & 1.024 & 11.348.480 & 11.348.480 & 15,53 M / 15,53 M \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Os desvios em relação ao livro e aos artigos são estes:
-\begin{itemize}
-\item weight decay só em tensores com 2 ou mais dimensões, como pede o enunciado (o Apêndice D decai todos);
-\item $f_i$ pela 1ª escolha, como no GShard (a implementação do Mixtral na Hugging Face conta as duas);
-\item despacho denso: os 8 especialistas calculam todos os tokens, e um \textit{gather} pega os 2 escolhidos, sem
-  capacidade nem descarte e com formas estáticas para o \texttt{torch.compile}; o treino 2 executa 1,81 vez os
-  FLOPs do vanilla;
-\item especialistas com GELU, iguais ao FFN do vanilla (o código do livro e o Qwen3 usam SwiGLU);
-\item learning rate ajustado só no vanilla, o que o favorece;
-\item SDPA com o kernel eficiente em memória: o backend Flash exige sm80, e a T4 é sm75
-  (\url{runs/benchmark/backends_sdpa.txt});
-\item RoPE no layout de metades do código do livro, que uma permutação fixa das saídas de $W_q$ e $W_k$ leva nos
-  pares vizinhos do RoFormer.
-\end{itemize}
+Os desvios em relação ao livro e aos artigos são estes: (i) weight decay só em tensores com 2 ou mais dimensões, como
+pede o enunciado (o Apêndice D decai todos); (ii) $f_i$ pela 1ª escolha, como no GShard (a implementação do Mixtral
+na Hugging Face conta as duas); (iii) despacho denso: os 8 especialistas calculam todos os tokens, e um
+\textit{gather} pega os 2 escolhidos, sem capacidade nem descarte e com formas estáticas para o
+\texttt{torch.compile}, mas o treino 2 executa 1,81 vez os FLOPs do vanilla; (iv) especialistas com GELU, iguais ao
+FFN do vanilla (o código do livro e o Qwen3 usam SwiGLU); (v) learning rate ajustado só no vanilla, o que o favorece;
+(vi) SDPA com o kernel eficiente em memória, porque o backend Flash exige sm80 e a T4 é sm75
+(\url{runs/benchmark/backends_sdpa.txt}); (vii) RoPE no layout de metades do código do livro, que uma permutação fixa
+das saídas de $W_q$ e $W_k$ leva nos pares vizinhos do RoFormer.
 
 \section{Resultados}
 \label{sec:resultados}
 
-As quatro otimizações, medidas em 200 passos numa T4 e em duas passadas (\url{runs/benchmark*/benchmark.csv}),
-multiplicam os tokens/s por 4,35 a 4,66 e reduzem a memória de pico de 5,74 para 1,47~GiB. O maior ganho é o do
-\texttt{torch.compile} (2,10 a 2,31 vezes), que funde em kernels Triton as operações elementwise, 72\% do tempo de
-GPU nesta escala (\url{runs/benchmark/perfil_C3.txt}); o AMP rende de 1,70 a 1,76 vez, o SDPA de 1,15 a 1,16, e o
-AdamW fused (1,02 a 1,03) fica abaixo da deriva de 6\% da GPU.
+As quatro otimizações (\url{runs/benchmark*/benchmark.csv}) multiplicam os tokens/s por 4,35 a 4,66 e reduzem a
+memória de pico de 5,74 para 1,47~GiB. O maior ganho, de 2,10 a 2,31 vezes, é o do \texttt{torch.compile}, que funde
+em kernels Triton as operações elementwise, 72\% do tempo de GPU nesta escala (\url{runs/benchmark/perfil_C3.txt});
+o AMP rende de 1,70 a 1,76 vez, o SDPA de 1,15 a 1,16, e o AdamW fused (1,02 a 1,03) fica abaixo da deriva da GPU.
 
 Nenhum treino divergiu (Tabela~\ref{tab:resultados}). O treino 2 terminou dentro do intervalo da H1 (a), 0,0121
 abaixo do vanilla, mas a curva não apoia a diferença: ele fica acima do vanilla do 2º ao 6º ponto de validação e só
 passa abaixo no 7º (Figura~\ref{fig:curvas}). O treino 3 terminou 0,0143 abaixo do vanilla, e abaixo dele nos 10
-pontos, o que refuta a H1 (b) pelo lado oposto ao previsto. O vanilla treinado de novo na mesma sessão, com o mesmo
-código, semente e lotes, terminou 0,0116 abaixo do oficial, e contra ele os treinos 2 e 3 empatam (0,0006 e 0,0027
-abaixo). O menor BPB de validação é o do treino 3 (1,1830). No custo, a velocidade e o tempo ficaram nos intervalos
-da H2, e o pico de memória do treino ficou acima deles: 3,69~GiB no treino 2 e 2,13~GiB no treino 3, contra
-1,47~GiB do vanilla.
+pontos, fora do intervalo da H1 (b), que o previa pior: a H1 (b) é refutada. O vanilla treinado de novo na mesma
+sessão, com a mesma configuração, semente e lotes, também ficou abaixo do oficial nos 10 pontos e terminou 0,0116
+abaixo, e contra ele os treinos 2 e 3 empatam (0,0006 e 0,0027 abaixo). Entre os MoE, o menor BPB de validação é o
+do treino 3 (1,1830). No custo (H2), a velocidade e o tempo ficaram nos intervalos, e a memória de pico ficou acima
+deles: os dois picos no treino 2 e o do treino no treino 3 (Tabela~\ref{tab:hipoteses}).
 
 \begin{table}[t]
 \centering
 \caption{Loss de validação final e menor loss da execução, perplexidade e BPB de validação, mediana dos tokens/s,
   memória de pico do treino e da execução e tempo de parede. O RoPE em 512 e 1024 tokens é o mesmo modelo,
-  avaliado em janelas maiores. Fonte: \texttt{log.csv} e \texttt{evaluate\_val\_ctx*.txt} em \texttt{runs/}.}
+  avaliado em janelas maiores; ele rodou numa 2ª execução do notebook, e os seus tokens/s e tempo ficam fora da
+  comparação de custo. Fonte: \texttt{log.csv} e \texttt{evaluate\_val\_ctx*.txt} em \texttt{runs/}.}
 \label{tab:resultados}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -249,9 +242,9 @@ Vanilla, mesma sessão & 4,1039 & 4,1039 & 60,58 & 1,1837 & 174.248 & 1,47 / 2,1
 Treino 2: MoE, ativos & 4,1034 & 4,1034 & 60,54 & 1,1836 & 95.941 & 3,69 / 3,69 & 642 \\
 Treino 3: MoE, totais & 4,1013 & 4,1013 & 60,42 & 1,1830 & 151.583 & 2,13 / 2,17 & 385 \\
 Ablação: sem a aux. & 4,1185 & 4,1185 & 61,47 & 1,1879 & 151.607 & 2,13 / 2,17 & 379 \\
-Treino 4: RoPE, 256 & \pend & \pend & \pend & \pend & \pend & \pend & \pend \\ % RESULTADOS
-RoPE em 512 tokens & \pend & & \pend & \pend & & & \\ % RESULTADOS
-RoPE em 1024 tokens & \pend & & \pend & \pend & & & \\ % RESULTADOS
+Treino 4: RoPE, 256 & 3,8707 & 3,8707 & 47,97 & 1,1164 & 173.695 & 1,47 / 2,18 & 319 \\
+RoPE em 512 tokens & 4,2298 & & 68,71 & 1,2200 & & & \\
+RoPE em 1024 tokens & 4,6420 & & 103,75 & 1,3389 & & & \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -260,30 +253,36 @@ RoPE em 1024 tokens & \pend & & \pend & \pend & & & \\ % RESULTADOS
 \centering
 \figura{curvas-val.pdf}
 \caption{Loss de validação nos 10 pontos de validação de cada treino (esquerda) e a diferença para a do vanilla
-  no mesmo ponto (direita). Fonte: o \texttt{log.csv} de cada execução.}
+  no mesmo ponto (direita, sem o RoPE, que fica de 0,24 a 0,55 abaixo). Fonte: o \texttt{log.csv} de cada execução.}
 \label{fig:curvas}
 \end{figure}
 
-Na H3, com a loss auxiliar, a carga ficou equilibrada em todo o treino, com entropia normalizada mínima de 0,986 no treino
-2 e 0,965 no treino 3 (Figura~\ref{fig:utilizacao}). Sem ela, o roteamento colapsou pelo critério nas 4 camadas: na
-camada 2, um especialista recebeu 99,999\% dos tokens no 1º ponto de validação e ainda 93,4\% no fim, e a loss
-terminou 0,0172 acima da do treino 3, acima dele em 8 dos 10 pontos. Na H4, os MoE têm de 20 a 26 pares
-especialista e categoria com lift de 2 ou mais, com os maiores lifts em números (até 9,11) e citações (até 7,61).
-Por área, a hipótese é refutada: depois do controle pelo vocabulário, há pares acima do critério nos três
-agrupamentos, com desvio de até 0,249 no treino 2 e 0,451 no treino 3, embora a informação mútua normalizada entre
+Na H3, com a loss auxiliar, a entropia normalizada da carga do val ficou acima de 0,96 em todo ponto de validação
+(Figura~\ref{fig:utilizacao}). Sem ela, o roteamento colapsou nas 4 camadas pelo critério registrado (a camada 0, só
+pela regra de 1\%): na camada 2, um especialista recebeu
+99,999\% dos tokens no 1º ponto de validação e ainda 93,4\% no fim, e a loss terminou 0,0172 acima da do treino 3,
+acima dele em 8 dos 10 pontos. Na H4, há 22 e 26 pares especialista e categoria com lift de 2 ou mais nos treinos 2 e
+3, com os maiores em números (até 9,11) e citações (até 7,61), e 20 na ablação. Por área, a hipótese é refutada: depois do controle pelo
+vocabulário, há desvios de até 0,249 no treino 2 e 0,451 no treino 3, embora a informação mútua normalizada entre
 área e especialista não passe de 0,008 (\url{runs/<moe>/analise/analise.md}).
 
 \begin{figure}[t]
 \centering
 \figura{utilizacao.pdf}
 \caption{Entropia normalizada da carga da 1ª escolha no val, por camada, nos pontos de validação de cada MoE. A
-  linha tracejada é o limiar de colapso. Fonte: o \texttt{moe.csv} de cada execução.}
+  linha tracejada é a regra de entropia do critério de colapso (0,5); a outra regra, um especialista com menos de 1\%
+  dos tokens, não aparece na figura, e é por ela que a camada 0 da ablação colapsa. Fonte: o \texttt{moe.csv} de cada
+  execução.}
 \label{fig:utilizacao}
 \end{figure}
 
-\resultado{H5: loss do RoPE em 256 tokens contra a do vanilla e subida em 512 e 1024}. % RESULTADOS
-Nas amostras gulosas dos 3 prompts fixos (\texttt{amostras.txt} de cada execução), todos os modelos entram em
-laços, como ``a partir da década de 1980'' repetido até o fim, e as amostras não separam os modelos.
+Na H5, o RoPE terminou em 256 tokens com loss de 3,8707 (BPB de 1,1164), 0,2449 abaixo do vanilla e abaixo dele nos
+10 pontos: melhor, como previsto, mas com 2,4 vezes o maior ganho previsto, fora do intervalo da H5 (a). Contra o
+vanilla repetido, a diferença é de 0,2333, cerca de 20 vezes a que separa as duas execuções do vanilla. Acima do
+contexto do treino, a loss sobe 0,3592 em 512 tokens e 0,7714 em 1024, dentro da H5 (b), e em 512 tokens o RoPE já
+fica acima do vanilla em 256. Nas amostras gulosas dos 3 prompts (\texttt{amostras.txt}), todos os modelos entram em
+laços em ao menos um prompt, como ``a partir da década de 1980'' repetido até o fim; o RoPE só entra em laço no 1º
+prompt, mas três amostras não separam os modelos.
 
 \section{Discussão}
 
@@ -294,29 +293,32 @@ Nas duas, o MoE muda só o FFN, que tem 18\% dos parâmetros, e nenhuma separa o
 diferenças finais, de 0,012 e 0,014 a favor do MoE, têm o tamanho da diferença entre duas execuções do vanilla. O
 efeito claro está no custo, com quase o dobro do tempo para os mesmos ativos por causa do despacho denso, e no
 roteamento, que sem a loss auxiliar já está desequilibrado no 1º ponto de validação. O lift destaca as categorias raras, mas
-não passa de 1/P(cat); pela fração dos tokens, a especialização mais forte é a das palavras funcionais, 98,2\% dos
-tokens de um especialista do treino 3.
-\resultado{interpretação da H5}. % RESULTADOS
+não passa de 1/P(cat); pela fração dos tokens, a especialização mais forte nos treinos 2 e 3 é a das palavras
+funcionais, 98,1\% dos tokens de um especialista do treino 3.
+
+O ganho do RoPE em 256 tokens é cerca de 20 vezes a variação entre execuções, com um learning rate ajustado só para
+o vanilla. Este estudo não testa a causa; a diferença cai de 0,55 no 2º ponto de validação para 0,24 no fim, o que
+combina com um embedding posicional aprendido que ainda melhora ao longo da época. Fora do contexto do treino, o
+RoPE piora como nas tabelas do ALiBi \cite{press2022train}.
 
 \section{Limitações}
 
-Cada configuração rodou uma vez, com uma semente, e diferenças abaixo de 0,02 ficam dentro da variação entre
-sementes \cite{kaplan2020scaling}. Com 11 milhões de parâmetros e 27 milhões de tokens, cada especialista vê cerca
-de 1/4 dos tokens uma única vez, e nada aqui diz como MoE e RoPE se comportam na escala em que costumam ser
-usados. Na T4, duas execuções da mesma configuração diferem em 0,0116 de loss, o tamanho dos efeitos medidos.
-Nos MoE em fp16, o gradiente compilado difere do eager em até 1,6\% no pior tensor (0,055\% no vanilla), e o eager difere do
-cálculo em fp32 em até 1,5\%, provavelmente porque a escolha do top-2 muda com o arredondamento
-(\url{runs/conferencia_etapa2_diagnostico.txt}).
-O custo medido é o do despacho denso, e o centro é uma medida ruidosa da área. O BPB de validação tem o viés da
-escolha do learning rate pelo val; o de teste sai depois do prazo.
+Cada configuração rodou com uma só semente: diferenças abaixo de 0,02 ficam dentro da variação entre sementes
+\cite{kaplan2020scaling}, e na T4 duas execuções da mesma configuração diferem em 0,0116. Com 11 milhões de
+parâmetros e 27 milhões de tokens, cada especialista vê cerca de 1/4 dos tokens uma única vez, e nada aqui diz como
+MoE e RoPE se comportam na escala em que costumam ser usados. Nos MoE em fp16, o gradiente compilado difere do eager
+em até 1,6\% no pior tensor (0,055\% no vanilla), e o eager difere do fp32 em até 1,5\%, provavelmente porque a
+escolha do top-2 muda com o arredondamento (\url{runs/conferencia_etapa2_diagnostico.txt}). O custo medido é o do
+despacho denso, o centro é uma medida ruidosa da área, e o BPB de validação tem o viés da escolha do learning rate
+pelo val; o de teste sai depois do prazo.
 
 \section{Conclusão}
 
 Propusemos e testamos duas mudanças num GPT-2 de 11 milhões de parâmetros, com orçamento fixo e hipóteses
-registradas antes dos treinos. Nesta escala, o MoE não se separou do modelo denso na qualidade, custou mais por
-token do que os parâmetros ativos indicam e dependeu da loss auxiliar para não colapsar; os especialistas se
-dividiram por tipo de token mais que por área. \resultado{uma frase sobre o RoPE}. % RESULTADOS
-O repositório tem um comando por experimento, os logs de cada número e o SHA-256 de cada checkpoint final.
+registradas antes dos treinos. O MoE não se separou do modelo denso na qualidade, custou mais por token do que os
+parâmetros ativos indicam e dependeu da loss auxiliar para não colapsar. O RoPE foi a mudança de maior efeito, 0,245
+abaixo do vanilla em 256 tokens, mas piora quando o contexto passa do de treino. O repositório tem um comando por
+experimento, os logs de cada número e o SHA-256 de cada checkpoint final.
 
 \bibliographystyle{sbc}
 \bibliography{referencias}

@@ -1,4 +1,5 @@
-"""Figuras do artigo, desenhadas dos logs versionados em runs/: artigo/figuras/curvas-val.pdf e utilizacao.pdf.
+"""Figuras do artigo, desenhadas dos logs versionados em runs/: artigo/figuras/curvas-val e utilizacao, em PDF (LaTeX)
+e em PNG (Word e Google Docs).
 
 Uso, da raiz do repositório: python artigo/figuras.py
 Uma execução que ainda não está em runs/ fica de fora. Os PNGs do comparar.py (17 polegadas de largura) e do
@@ -28,21 +29,23 @@ def pontos_de_validacao(nome, arquivo, coluna):
 def curvas_val():
     """Val_loss em cada ponto de validação e a diferença para a do vanilla no mesmo ponto (os tokens são os mesmos)."""
     vanilla = pontos_de_validacao("vanilla", "log.csv", "val_loss").set_index("tokens")["val_loss"]
-    fig, (ax, ax_dif) = plt.subplots(1, 2, figsize=(6, 1.95))
+    fig, (ax, ax_dif) = plt.subplots(1, 2, figsize=(6, 1.85))
     for nome, rotulo in TREINOS.items():
         log = pontos_de_validacao(nome, "log.csv", "val_loss")
         if log is None:
             continue
         milhoes = log["tokens"] / 1e6
         ax.plot(milhoes, log["val_loss"], "o-", ms=2.5, lw=1, label=rotulo)
-        ax_dif.plot(milhoes, log["val_loss"].to_numpy() - vanilla[log["tokens"]].to_numpy(), "o-", ms=2.5, lw=1)
+        if nome != "rope":  # o RoPE fica de 0,24 a 0,55 abaixo e esmagaria a escala das diferenças dos MoE
+            ax_dif.plot(milhoes, log["val_loss"].to_numpy() - vanilla[log["tokens"]].to_numpy(), "o-", ms=2.5, lw=1)
     ax.set(xlabel="tokens de treino (milhões)", ylabel="val_loss")
-    ax_dif.set(xlabel="tokens de treino (milhões)", ylabel="val_loss menos a do vanilla")
+    ax_dif.set(xlabel="tokens de treino (milhões)", ylabel="diferença para o vanilla")
     baixo, alto = ax.get_ylim()
     ax.set_ylim(baixo, alto + 0.9 * (alto - baixo))  # espaço acima das curvas para a legenda
     ax.legend(loc="upper right", fontsize=7)
     fig.tight_layout()
-    fig.savefig(os.path.join(SAIDA, "curvas-val.pdf"))
+    for formato in ("pdf", "png"):
+        fig.savefig(os.path.join(SAIDA, f"curvas-val.{formato}"), dpi=300)
 
 
 def utilizacao():
@@ -52,7 +55,7 @@ def utilizacao():
     moes = {nome: tabela for nome, tabela in moes.items() if tabela is not None}
     if not moes:
         return
-    fig, eixos = plt.subplots(1, len(moes), figsize=(6, 1.85), sharey=True, squeeze=False)
+    fig, eixos = plt.subplots(1, len(moes), figsize=(6, 1.75), sharey=True, squeeze=False)
     for ax, (nome, tabela) in zip(eixos[0], moes.items()):
         # val_c<l>_entropia; a val_c<l>_entropia_roteador termina em _roteador e fica de fora
         for coluna in [c for c in tabela.columns if c.startswith("val_c") and c.endswith("_entropia")]:
@@ -63,7 +66,8 @@ def utilizacao():
     eixos[0][0].set_ylabel("entropia da carga")
     eixos[0][0].legend(loc="lower left")
     fig.tight_layout()
-    fig.savefig(os.path.join(SAIDA, "utilizacao.pdf"))
+    for formato in ("pdf", "png"):
+        fig.savefig(os.path.join(SAIDA, f"utilizacao.{formato}"), dpi=300)
 
 
 if __name__ == "__main__":
