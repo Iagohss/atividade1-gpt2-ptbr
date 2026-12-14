@@ -1,0 +1,21 @@
+== vanilla: pior comp x eager 5.48e-04 | pior eager x fp32 7.05e-04 | pior comp x fp32 7.07e-04
+   trf_blocks.2.att.W_query.weight: comp x eager 5.48e-04 | eager x fp32 7.05e-04 | comp x fp32 7.07e-04
+   trf_blocks.3.att.W_key.weight: comp x eager 5.33e-04 | eager x fp32 6.64e-04 | comp x fp32 6.63e-04
+   trf_blocks.2.att.W_key.weight: comp x eager 5.32e-04 | eager x fp32 6.78e-04 | comp x fp32 6.77e-04
+   trf_blocks.0.att.W_key.weight: comp x eager 5.20e-04 | eager x fp32 6.98e-04 | comp x fp32 6.94e-04
+   trf_blocks.3.att.W_query.weight: comp x eager 5.19e-04 | eager x fp32 6.62e-04 | comp x fp32 6.61e-04
+   trf_blocks.1.att.W_key.weight: comp x eager 5.09e-04 | eager x fp32 6.73e-04 | comp x fp32 6.70e-04
+== moe_ativos: pior comp x eager 1.59e-02 | pior eager x fp32 1.13e-02 | pior comp x fp32 1.60e-02
+   trf_blocks.3.ff.especialistas.4.0.weight: comp x eager 1.59e-02 | eager x fp32 2.28e-03 | comp x fp32 1.60e-02
+   trf_blocks.3.ff.especialistas.5.0.weight: comp x eager 1.16e-02 | eager x fp32 9.59e-03 | comp x fp32 1.51e-02
+   trf_blocks.3.ff.especialistas.6.0.weight: comp x eager 1.13e-02 | eager x fp32 1.13e-02 | comp x fp32 5.64e-04
+   trf_blocks.3.ff.especialistas.4.2.weight: comp x eager 9.29e-03 | eager x fp32 1.22e-03 | comp x fp32 9.36e-03
+   trf_blocks.3.norm2.scale: comp x eager 6.85e-03 | eager x fp32 7.82e-03 | comp x fp32 7.39e-03
+   trf_blocks.3.ff.especialistas.3.0.weight: comp x eager 6.40e-03 | eager x fp32 6.51e-03 | comp x fp32 1.17e-03
+== moe_totais: pior comp x eager 1.31e-02 | pior eager x fp32 1.47e-02 | pior comp x fp32 1.42e-02
+   trf_blocks.2.ff.roteador.weight: comp x eager 1.31e-02 | eager x fp32 1.47e-02 | comp x fp32 8.36e-03
+   trf_blocks.2.ff.especialistas.0.0.weight: comp x eager 1.00e-02 | eager x fp32 6.03e-04 | comp x fp32 1.00e-02
+   trf_blocks.3.ff.especialistas.6.0.weight: comp x eager 9.56e-03 | eager x fp32 9.57e-03 | comp x fp32 6.21e-04
+   trf_blocks.2.ff.especialistas.1.0.weight: comp x eager 9.43e-03 | eager x fp32 1.24e-02 | comp x fp32 7.88e-03
+   trf_blocks.1.ff.roteador.weight: comp x eager 8.79e-03 | eager x fp32 1.03e-02 | comp x fp32 5.41e-03
+   trf_blocks.3.ff.roteador.weight: comp x eager 8.76e-03 | eager x fp32 1.06e-02 | comp x fp32 6.07e-03

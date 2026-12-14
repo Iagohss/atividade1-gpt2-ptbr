@@ -1,0 +1,7 @@
+checkpoint: /content/drive/MyDrive/Atividade1_checkpoints/runs/vanilla_etapa2/final.pt
+sha256: a29df01f3e8f8c5316828abc483b4eda999539ff8b190b847c9c3bcdbe73937b
+tokens avaliados: 1575936
+bytes avaliados: 7882503
+loss: 4.103934480742714
+perplexidade: 60.57816294805497
+bpb: 1.183721100896258

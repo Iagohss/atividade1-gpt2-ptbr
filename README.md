@@ -9,8 +9,10 @@ seção 9. Há o vanilla com as
 quatro otimizações exigidas (AMP fp16 com GradScaler, SDPA, AdamW fused e `torch.compile`) ligadas pela config,
 o `benchmark.py` (tokens/s e memória de pico antes e depois), a varredura de `peak_lr`, o `comparar.py`, o
 treino com retomada, o `evaluate.py`, os testes e o roteiro do Colab/Kaggle. **Etapa 2** (treinos 2 e 3, Mixture of
-Experts): implementada e testada em CPU em 2026-12-14, com as hipóteses pré-registradas em `hipoteses/etapa2.md`;
-os treinos na GPU e os resultados vêm na Fase B (seção 10). Fica para a próxima etapa a modificação do treino 4.
+Experts): treinada na T4 em 2026-12-14, com as hipóteses pré-registradas em `hipoteses/etapa2.md`; os resultados
+estão na seção 10 e em `artigo/resultados.md`. **Treino 4** (RoPE no lugar do embedding posicional aprendido):
+implementado, com a hipótese pré-registrada em `hipoteses/treino4.md`; o treino e a extrapolação vêm na próxima
+rodada do notebook.
 
 ## 1. Ambiente e corpus
 
@@ -125,14 +127,21 @@ utilização ao longo do treino (`utilizacao.png`) e os números (`analise.json`
 | Experimento | Arquivo | SHA-256 | BPB de validação | BPB de teste |
 |---|---|---|---|---|
 | Treino 1: vanilla otimizado | `runs/vanilla/final.pt` | `e0161334c4cfee5f1559cae2bbbd8a0cbe67faa239a49ef18b66eaf8d3a92d27` | 1,1871 | a liberar |
-| Treino 2: MoE, mesmos parâmetros ativos | `runs/moe_ativos/final.pt` | (Fase B da Etapa 2) | (Fase B) | a liberar |
-| Treino 3: MoE, mesmos parâmetros totais | `runs/moe_totais/final.pt` | (Fase B da Etapa 2) | (Fase B) | a liberar |
-| Ablação: treino 3 sem a loss de balanceamento | `runs/moe_totais_sem_aux/final.pt` | (Fase B da Etapa 2) | (Fase B) | — |
-| LR de reserva (só se o treino 2 ou o 3 divergir) | `runs/moe_<ativos\|totais>_lr<valor>/final.pt` | (Fase B, se houver) | (Fase B) | — |
+| Treino 2: MoE, mesmos parâmetros ativos | `runs/moe_ativos/final.pt` | `ffe69de94f1d6134ac744989a9aabf23bd860e648fe7eb34d8aa194bfa1e75a6` | 1,1836 | a liberar |
+| Treino 3: MoE, mesmos parâmetros totais (melhor modelo) | `runs/moe_totais/final.pt` | `466626611307763e4aae403b2420ad7408d9e68fe13654fcfb0b5ff102191221` | 1,1830 | a liberar |
+| Ablação: treino 3 sem a loss de balanceamento | `runs/moe_totais_sem_aux/final.pt` | `86cb23b3d0584e44d363920464cdbb941a04732e0fc95d3792ea543b22d53eef` | 1,1879 | — |
+| Vanilla da mesma sessão dos MoE (só custo) | `runs/vanilla_etapa2/final.pt` | `a29df01f3e8f8c5316828abc483b4eda999539ff8b190b847c9c3bcdbe73937b` | 1,1837 | — |
+| Treino 4: RoPE | `runs/rope/final.pt` | (próxima rodada) | (próxima rodada) | a liberar |
+| LR de reserva (só se o treino 2 ou o 3 divergir) | — | não rodou: nenhum treino divergiu | — | — |
 
 Treino 1: gerado por `configs/varredura_lr/peak_6.4e-3.toml` em `runs/peak_6.4e-3/`, de conteúdo idêntico ao da
 `configs/vanilla.toml`. O BPB de validação é a linha `bpb` de `runs/vanilla/evaluate_val.txt`. O BPB de teste sai
 quando o conjunto de teste for liberado; ele não tem o viés da escolha do `peak_lr` pela validação.
+
+Treinos 2 e 3, ablação e vanilla da mesma sessão: rodada de 2026-12-14 no Colab. O BPB de validação é a linha `bpb` do
+`evaluate_val.txt` de cada pasta. O repositório guarda o `final.pt` do vanilla e o do melhor modelo, o treino 3 (menor
+BPB de validação). Os outros ficam no Drive, em `MyDrive/Atividade1_checkpoints/runs/<nome>/final.pt`, e se conferem
+com o `final.sha256` versionado na pasta de cada um.
 
 ## 4. Desvios em relação ao livro e ao Apêndice D
 
@@ -449,4 +458,27 @@ outros, pelos offsets do tokenizador), com o lift de cada categoria e os tokens 
 especialização por área, com P(e|c)/P(e), a informação mútua normalizada e o controle pela identidade do token,
 P_esperado(e|c) = Σ_tok P(tok|c) · P(e|tok), que separa o efeito de área do efeito de vocabulário.
 
-Resultados: na Fase B da Etapa 2.
+**Resultados** (rodada de 2026-12-14; os vereditos, as curvas ponto a ponto, as amostras e a análise dos especialistas
+estão em `artigo/resultados.md`). Tabela do `comparar.py` (seção 2), ainda sem o RoPE:
+
+| execução | val_loss final | val_ppl final | val_bpb final | menor val_loss | tokens/s (mediana) | pico do treino (GiB) | pico da execução (GiB) | tempo_s | parâmetros totais | ativos por token | FFN totais | FFN ativos | FLOPs/token teóricos | FLOPs/token executados |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| vanilla | 4,1155 | 61,28 | 1,1871 | 4,1155 | 213.840 | 1,466 | 2,174 | 273 | 11.414.016 | 11.414.016 | — | — | — | — |
+| vanilla_etapa2 | 4,1039 | 60,58 | 1,1837 | 4,1039 | 174.248 | 1,466 | 2,174 | 329 | 11.414.016 | 11.414.016 | 2.102.272 | 2.102.272 | 15.532.032 | 15.532.032 |
+| moe_ativos | 4,1034 | 60,54 | 1,1836 | 4,1034 | 95.941 | 3,689 | 3,689 | 642 | 17.733.120 | 11.423.232 | 8.421.376 | 2.111.488 | 15.548.416 | 28.131.328 |
+| moe_totais | 4,1013 | 60,42 | 1,1830 | 4,1013 | 151.583 | 2,130 | 2,174 | 385 | 11.429.376 | 9.847.296 | 2.117.632 | 535.552 | 12.402.688 | 15.548.416 |
+| moe_totais_sem_aux | 4,1185 | 61,47 | 1,1879 | 4,1185 | 151.607 | 2,130 | 2,174 | 379 | 11.429.376 | 9.847.296 | 2.117.632 | 535.552 | 12.402.688 | 15.548.416 |
+
+![Curvas dos treinos: loss de treino e de validação, LR e norma do gradiente](runs/comparacao/curvas.png)
+
+- Nenhum treino divergiu, e o LR de reserva não rodou.
+- H1 confirmada pelo intervalo: o treino 2 termina em 4,1034, 0,0121 abaixo do vanilla. A curva não sustenta a
+  vantagem, e contra o vanilla da mesma sessão é empate (−0,0006).
+- H2 refutada: o treino 3 termina em 4,1013, abaixo do vanilla e não acima.
+- H3 confirmada em tokens/s e tempo (treino 2 com 0,551× os tokens/s do vanilla da mesma sessão) e refutada na
+  memória, que ficou acima do previsto.
+- H4 confirmada: com a loss auxiliar, a entropia da carga não cai abaixo de 0,965; sem ela, há colapso nas 4 camadas.
+- H5 confirmada por tipo de token e refutada por área: depois do controle pelo vocabulário, ainda há pares acima do
+  critério.
+- O vanilla rodado de novo na sessão dos MoE terminou 0,0116 abaixo do oficial, e a conferência pré-registrada pedia
+  menos de 0,01. Essa é a diferença entre duas execuções da mesma config na T4, do tamanho das diferenças das H1 e H2.

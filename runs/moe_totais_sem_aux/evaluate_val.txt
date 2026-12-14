@@ -1,0 +1,7 @@
+checkpoint: /content/drive/MyDrive/Atividade1_checkpoints/runs/moe_totais_sem_aux/final.pt
+sha256: 86cb23b3d0584e44d363920464cdbb941a04732e0fc95d3792ea543b22d53eef
+tokens avaliados: 1575936
+bytes avaliados: 7882503
+loss: 4.118491312836269
+perplexidade: 61.466438649229445
+bpb: 1.1879198105472528

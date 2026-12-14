@@ -1,0 +1,18 @@
+{
+  "totais": 17733120,
+  "ativos_por_token": 11423232,
+  "sem_embeddings": 13571584,
+  "sem_embeddings_e_cabeca": 9475584,
+  "ffn_totais": 8421376,
+  "ffn_ativos": 2111488,
+  "flops_por_token_teoricos": 15548416,
+  "flops_por_token_executados": 28131328,
+  "com_decay": {
+    "tensores": 87,
+    "parametros": 17702912
+  },
+  "sem_decay": {
+    "tensores": 86,
+    "parametros": 30208
+  }
+}
