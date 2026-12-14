@@ -1,7 +1,7 @@
 # Resultados dos treinos (base do artigo)
 
-Todos os números saem dos logs versionados em `runs/`, que vieram no `saidas.zip` das duas rodadas de 2026-12-14 no
-Colab. Cada treino rodou numa sessão só, sem retomada (`passo_inicial` 0 no `ambiente.jsonl`), numa Tesla T4 com
+Todos os números saem dos logs versionados em `runs/`: os da Etapa 2 e do treino 4 vieram no `saidas.zip` das duas
+rodadas de 2026-12-14 no Colab, e os da Etapa 1, no `etapa1_saidas.zip`. Cada treino rodou numa sessão só, sem retomada (`passo_inicial` 0 no `ambiente.jsonl`), numa Tesla T4 com
 Python 3.13.18, torch 2.14.1+cu130, CUDA 13.0 e Triton 3.8.0. Na 1ª rodada, os quatro treinos da Etapa 2 têm a mesma
 impressão digital do código: `1c7cb7a881c688c41e31703cb6e786e90cc1714a5097a0cb966ea67c62df2cb7`. O treino 4 (RoPE)
 rodou na 2ª, com o código do commit `d94d67b`, de impressão digital
@@ -33,7 +33,8 @@ Os nomes das hipóteses são os do pré-registro: H1 a H5 de `hipoteses/etapa2.m
   12.402.688 no treino 3.
 - O mesmo vanilla rodou a 213.840 tokens/s na sessão da Etapa 1 e a 174.248 na sessão dos MoE (0,815×). Por isso a H3
   compara o custo contra o `vanilla_etapa2`. A loss e o BPB do Treino 1 continuam sendo os de `runs/vanilla/`. O RoPE
-  rodou na 2ª rodada, noutra sessão, e por isso os tokens/s e o tempo dele não entram nessa comparação.
+  rodou na 2ª rodada (outra execução do notebook; os logs não dizem se foi a mesma GPU), e por isso os tokens/s e o
+  tempo dele não entram nessa comparação.
 - Menor BPB de validação: o treino 4, RoPE (1,1164). Entre os MoE, o menor é o do treino 3 (1,1830). Os `final.pt` dos
   dois estão versionados, em `runs/rope/` e `runs/moe_totais/`.
 
@@ -137,7 +138,7 @@ Contra o `vanilla_etapa2` (174.248 tokens/s, picos de 1,466 e 2,174 GiB, 329 s):
   entropia normalizada da carga do val, nas 4 camadas e nos 10 pontos, é 0,986 no treino 2 e 0,965 no treino 3
   (previsto: ≥ 0,90). No fim, as entropias ficam entre 0,993 e 0,999, e a aux média por camada é 0,9995 no treino 2 e
   0,9984 no treino 3 (1 é a carga balanceada).
-- Sem a aux, no fim, a pior camada é a 2, com entropia 0,167. Ela fica 0,832 abaixo da camada 2 do treino 3, que tem
+- Sem a aux, no fim, a pior camada é a 2, com entropia 0,167. Ela fica 0,831 abaixo da camada 2 do treino 3, que tem
   0,999 (previsto: pelo menos 0,1 abaixo).
 - Pelo critério, o colapso aparece nas 4 camadas da ablação: nas camadas 1, 2 e 3 desde o passo 335 (2º ponto de
   validação) e na camada 0 desde o passo 670. O pré-registro dava o colapso como provável (~60%).
@@ -162,16 +163,18 @@ Tipo de token (confirmada):
 | pontuação (10,67%) | 4,59 | 4,60 | 9,22 |
 | palavra funcional (27,89%) | 3,20 | 3,52 | 3,04 |
 
-- Na ablação, os três maiores vêm de especialistas quase vazios, com 0,2%, 0,1% e 0,9% dos tokens (seção 6).
+- Na ablação, os três maiores vêm de especialistas quase vazios, com 0,25%, 0,05% e 0,90% dos tokens pela 1ª escolha
+  (seção 6).
 
 - Ressalva: o lift não passa de 1/P(categoria), que vale 65,9 em número, 47,7 em citação, 9,4 em pontuação e 3,6 em
   palavra funcional. Medida pela fração dos tokens, e não pelo lift, a especialização mais forte entre as quatro
-  categorias é a de palavras funcionais. No treino 3, 98,2% dos tokens do especialista 7 da camada 0 são palavras
-  funcionais (' da', ' de', ' do', ' a'). No treino 2, o especialista de maior lift em número (camada 2, especialista 6)
+  categorias, nos treinos 2 e 3, é a de palavras funcionais. No treino 3, 98,1% dos tokens do especialista 7 da camada 0
+  são palavras funcionais (' da', ' de', ' do', ' a'). Na ablação, 98,4% dos tokens do especialista 3 da camada 0
+  são pontuação, mas ele recebe só 0,90% dos tokens. No treino 2, o especialista de maior lift em número (camada 2, especialista 6)
   tem 13,8% de números entre os seus tokens.
 
 Área (refutada):
-- Como previsto, a razão bruta P(e|c)/P(e) se afasta de 1 por até 0,292 a 0,356 no treino 2 e 0,381 a 0,509 no treino 3,
+- Como previsto, a razão bruta P(e|c)/P(e) se afasta de 1 por até 0,255 a 0,356 no treino 2 e 0,381 a 0,509 no treino 3,
   conforme o agrupamento (só áreas com ≥ 20 documentos).
 - Mas, depois do controle pelo vocabulário, há pares acima do critério (|P(e|c)/P_esperado(e|c) − 1| ≥ 0,1) nos três
   agrupamentos e nos dois MoE:
@@ -220,7 +223,9 @@ Os números da parte (b) saem de `runs/rope/evaluate_val_ctx<N>.txt` (seção 7)
 ### Conferências pré-registradas (não são hipóteses)
 
 - Vanilla da mesma sessão a menos de 0,01 da val_loss oficial: **não confere**. A diferença é de 0,0116 (4,1039 contra
-  4,1155), com o mesmo código (os grafos são idênticos aos da Etapa 1), a mesma seed e os mesmos lotes. O
+  4,1155), com a mesma config, a mesma seed e os mesmos lotes (a train_loss do passo 10 é 9.470223236083985 nos dois
+  `log.csv`), mas com o código da Etapa 2 (impressão digital `1c7cb7a8…`, contra `9f90b4e1…` do oficial), que acrescentou
+  o MoE sem mudar as contas do vanilla. O
   `vanilla_etapa2` fica abaixo do oficial nos 10 pontos (de 0,0041 a 0,0288). É a diferença entre duas execuções da mesma
   config na T4, e ela tem o tamanho das diferenças das H1 e H2.
 - Contagens das k escolhas no `roteamento_val.npz` iguais à carga do val na última linha do `moe.csv`: confere nos três
@@ -230,8 +235,8 @@ Os números da parte (b) saem de `runs/rope/evaluate_val_ctx<N>.txt` (seção 7)
 
 O `train.py` gera as amostras no fim do treino, com decodificação gulosa de 50 tokens. Em todas as execuções o texto cai
 em laços de repetição em pelo menos um prompt ("a partir da década de 1980", "a violência doméstica", "a qualidade da
-água", "de controle de sistemas"). O RoPE repete menos nos prompts 2 e 3, mas três amostras gulosas não bastam para
-separar os modelos.
+água", "de controle de sistemas"). O RoPE não entra em laço nos prompts 2 e 3 (no 3, o vanilla oficial também não), mas
+no 1 repete "de controle de sistemas" até o fim; três amostras gulosas não bastam para separar os modelos.
 
 `runs/vanilla/amostras.txt`:
 
@@ -353,7 +358,7 @@ Exemplos de especialistas, pelos tokens de maior lift (1ª escolha):
   número;
 - treino 2, camada 3, especialista 1: palavras funcionais (' Neste', ' Essas', 'Nesse'), lift 3,20.
 
-Na ablação, os lifts mais altos (20,8 em número e 12,9 em citação) vêm de especialistas quase vazios, com 0,2% e 0,1%
+Na ablação, os lifts mais altos (20,8 em número e 12,9 em citação) vêm de especialistas quase vazios, com 0,2% e 0,05%
 dos tokens. Os desvios por área, de até 8,6, vêm do mesmo efeito: com tão poucos tokens, esses números pesam pouco.
 
 ## 7. Extrapolação do RoPE
@@ -378,8 +383,8 @@ Origem: linhas `loss`, `perplexidade` e `bpb` de `runs/rope/evaluate_val_ctx<N>.
 - `runs/conferencia_etapa2_diagnostico.txt`, com o modelo recém-inicializado e o 1º lote: no pior tensor, o eager em
   fp16 difere do fp32 em 1,13e-2 (treino 2) e 1,47e-2 (treino 3), e o compilado difere do fp32 em 1,60e-2 e 1,42e-2. No
   vanilla, compilado contra eager dá 5,5e-4, e eager contra fp32, 7,1e-4. Os tensores que mais se afastam são
-  especialistas e roteadores das camadas 2 e 3. A leitura está em `notas/etapa2-progresso.md`, linhas 751 a 794: o eager
-  em fp16 erra tanto quanto o compilado contra o fp32.
+  especialistas e roteadores das camadas 2 e 3. Leitura: o eager em fp16 erra tanto quanto o compilado contra o fp32.
+  O programa é o `diagnostico_conferencia.py` (README, seção 2).
 
 ## 9. Figuras e tabelas prontas
 

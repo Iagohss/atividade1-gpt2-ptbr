@@ -33,10 +33,11 @@ def test_shapes(cfg_base):
     assert model(x).shape == (2, 256, 16000)
 
 
-@pytest.mark.parametrize("atencao", ["livro", "sdpa"])
+@pytest.mark.parametrize("atencao", ["livro", "sdpa", "rope"])
 def test_mascara_causal(cfg_base, atencao):
     torch.manual_seed(123)
-    model = construir_modelo(com_atencao(cfg_base, atencao)).eval()  # eval: sem dropout, a saída depende só da entrada
+    cfg = com_rope(cfg_base) if atencao == "rope" else com_atencao(cfg_base, atencao)  # o RoPE só existe com a SDPA
+    model = construir_modelo(cfg).eval()  # eval: sem dropout, a saída depende só da entrada
     x = torch.randint(0, 16000, (1, 256))
     t = 100
     x2 = x.clone()

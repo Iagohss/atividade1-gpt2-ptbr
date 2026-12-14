@@ -8,11 +8,15 @@ Estado: **Etapa 1** (treino 1, vanilla com treino otimizado) feita em 2026-12-14
 seção 9. Há o vanilla com as
 quatro otimizações exigidas (AMP fp16 com GradScaler, SDPA, AdamW fused e `torch.compile`) ligadas pela config,
 o `benchmark.py` (tokens/s e memória de pico antes e depois), a varredura de `peak_lr`, o `comparar.py`, o
-treino com retomada, o `evaluate.py`, os testes e o roteiro do Colab/Kaggle. **Etapa 2** (treinos 2 e 3, Mixture of
+treino com retomada, o `evaluate.py`, os testes e o notebook do Colab. **Etapa 2** (treinos 2 e 3, Mixture of
 Experts): treinada na T4 em 2026-12-14, com as hipóteses pré-registradas em `hipoteses/etapa2.md`; os resultados
 estão na seção 10 e em `artigo/resultados.md`. **Treino 4** (RoPE no lugar do embedding posicional aprendido):
 treinado na T4 em 2026-12-14, com a hipótese pré-registrada em `hipoteses/treino4.md`; os resultados e a extrapolação
 estão na seção 11 e em `artigo/resultados.md`.
+
+**Artigo** (modelo SBC): `artigo/artigo.pdf`, exportado do `artigo/artigo.docx` revisado no Google Docs. O
+`artigo/artigo.tex` e o `artigo/referencias.bib` são a versão LaTeX do texto, sem os ajustes finais feitos no Google
+Docs. As figuras saem de `python artigo/figuras.py` (seção 2).
 
 ## 1. Ambiente e corpus
 
@@ -30,7 +34,7 @@ Os comandos abaixo supõem a venv ativada (`source ../.venv-atividade1/bin/activ
 
 Versões testadas localmente: Python 3.14.4, torch 2.15.0+cpu, tokenizers 0.23.3, numpy 2.5.5, pytest 9.2.0,
 pandas 3.1.2 e pyarrow 26.0.1 (o `analisar_moe.py` lê o `val.parquet`). O `requirements.txt` não traz o torch nem
-fixa versões dos pacotes que o Colab e o Kaggle já trazem.
+fixa versões dos pacotes que o Colab já traz.
 
 **Corpus.** Fica fora do repositório. Localmente, em `../corpus/corpus_ufcg_introducoes_alunos/`, com
 `train.txt`, `val.txt` e `tokenizer_16k/`. No Colab, o notebook baixa o zip do professor e o extrai em
@@ -43,7 +47,7 @@ treino é um comando da seção 2. A saída vai para o Drive (`MyDrive/Atividade
 de novo só faz o que falta. O torch precisa ser o 2.9 ou mais novo (opção `backward_pass_autocast`, seção 4).
 
 **Mesma plataforma.** O benchmark e todos os treinos rodam na mesma plataforma, a T4 do Colab: os tokens/s e a
-memória de pico do vanilla vão ser comparados com os dos MoE, e números de GPUs diferentes não se comparam.
+memória de pico do vanilla são comparados com os dos MoE, e números de GPUs diferentes não se comparam.
 
 ## 2. Um comando por experimento
 
@@ -53,24 +57,28 @@ Todos os comandos rodam da raiz do repositório. `<corpus>` é a pasta do corpus
 | O quê | Comando |
 |---|---|
 | Testes (CPU) | `python -m pytest` (com `CORPUS_DIR=<corpus>` se o corpus não estiver no lugar padrão) |
-| Teste de retomada (CPU, igualdade exata) | `python tests/retomada.py --config configs/teste_cpu.toml --corpus <corpus> --cache-dir cache` |
-| Teste de retomada (GPU) | `python tests/retomada.py --config configs/teste_gpu.toml --corpus <corpus> --cache-dir /tmp/cache_retomada --dispositivo cuda` |
-| Benchmark das otimizações (GPU) | `python benchmark.py --config configs/vanilla.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/benchmark --perfil` |
+| Teste de retomada (CPU, igualdade exata) | `python tests/retomada.py --config configs/teste_cpu.toml --corpus <corpus> --cache-dir cache > runs/retomada_cpu/vanilla.txt 2>&1` |
+| Teste de retomada (GPU) | `mkdir -p <saída>/runs/retomada_gpu && python -u tests/retomada.py --config configs/teste_gpu.toml --corpus <corpus> --cache-dir /tmp/cache_retomada --dispositivo cuda 2>&1 \| tee <saída>/runs/retomada_gpu/saida.txt` |
+| Benchmark das otimizações (GPU; na 2ª passada, `--out <saída>/runs/benchmark_2`) | `python benchmark.py --config configs/vanilla.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/benchmark --perfil` |
 | Treino 1: varredura de `peak_lr`, um treino por valor (`4e-4`, `8e-4`, `1.6e-3`, `3.2e-3` e, do adendo 1, `6.4e-3` e `1.28e-2`) | `python train.py --config configs/varredura_lr/peak_<valor>.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/peak_<valor> --resume` |
-| Treino 1: vanilla (config final) | `python train.py --config configs/vanilla.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/vanilla --resume` |
-| Teste de retomada com MoE (CPU, igualdade exata, também do `moe.csv`) | `python tests/retomada.py --config configs/teste_cpu_moe.toml --corpus <corpus> --cache-dir cache` |
+| Treino 1: vanilla (config final; o `runs/vanilla/` versionado é a cópia de `runs/peak_6.4e-3/`, da linha acima, seção 9) | `python train.py --config configs/vanilla.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/vanilla --resume` |
+| Teste de retomada com MoE (CPU, igualdade exata, também do `moe.csv`) | `python tests/retomada.py --config configs/teste_cpu_moe.toml --corpus <corpus> --cache-dir cache > runs/retomada_cpu/moe.txt 2>&1` |
 | Treino 2: MoE com os mesmos parâmetros ativos | `python train.py --config configs/moe_ativos.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/moe_ativos --resume` |
 | Treino 3: MoE com os mesmos parâmetros totais | `python train.py --config configs/moe_totais.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/moe_totais --resume` |
 | Ablação: treino 3 sem a loss de balanceamento | `python train.py --config configs/moe_totais_sem_aux.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/moe_totais_sem_aux --resume` |
 | LR de reserva (só se o treino 2 ou o 3 divergir; seção 10) | `python train.py --config configs/moe_<ativos\|totais>_lr<3.2e-3\|1.6e-3>.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/moe_<ativos\|totais>_lr<valor> --resume` |
-| Vanilla da mesma sessão dos MoE (só tokens/s, memória e tempo) | `python train.py --config configs/vanilla.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/vanilla_etapa2 --resume` |
+| Vanilla da mesma sessão dos MoE (custo e variação entre execuções) | `python train.py --config configs/vanilla.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/vanilla_etapa2 --resume` |
 | Treino 4: RoPE no lugar do embedding posicional aprendido | `python train.py --config configs/rope.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/rope --resume` |
-| BPB de um checkpoint | `python evaluate.py --ckpt <saída>/runs/vanilla/final.pt --arquivo <corpus>/val.txt --tokenizer <corpus>/tokenizer_16k/tokenizer.json` |
+| BPB de um checkpoint (os que só estão no Drive: `--ckpt <saída>/runs/<nome>/final.pt`) | `python evaluate.py --ckpt runs/vanilla/final.pt --arquivo <corpus>/val.txt --tokenizer <corpus>/tokenizer_16k/tokenizer.json` |
 | Extrapolação do RoPE: BPB em janelas de `<N>` = 256, 512 e 1024 tokens, um comando por valor | `python evaluate.py --ckpt <saída>/runs/rope/final.pt --arquivo <corpus>/val.txt --tokenizer <corpus>/tokenizer_16k/tokenizer.json --contexto <N> > <saída>/runs/rope/evaluate_val_ctx<N>.txt` |
 | Dump do roteamento de um MoE na validação | `python analisar_moe.py dump --ckpt <saída>/runs/<nome>/final.pt --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/<nome>` |
 | Utilização e especialização dos especialistas | `python analisar_moe.py analisar --run runs/<nome> --data-dir <corpus> --cache-dir cache` |
 | Curvas e tabela de várias execuções | `python comparar.py runs/peak_4e-4 runs/peak_8e-4 runs/peak_1.6e-3 runs/peak_3.2e-3 runs/peak_6.4e-3 runs/peak_1.28e-2 --saida runs/varredura_lr/curvas` |
 | Curvas e tabela dos treinos | `python comparar.py runs/vanilla runs/vanilla_etapa2 runs/moe_ativos runs/moe_totais runs/moe_totais_sem_aux runs/rope --saida runs/comparacao/curvas` |
+| Curvas do Treino 1 (`runs/vanilla/curvas.png`) | `python comparar.py runs/vanilla --saida runs/vanilla/curvas` |
+| Figuras do artigo (`artigo/figuras/`) | `python artigo/figuras.py` |
+| Conferência compile × eager dos MoE (GPU; `runs/conferencia_etapa2.txt`) | o programa `CONFERENCIA` da célula `e2-02-co` de `git show 5067aaa:notebooks/atividade1_colab.ipynb`, com os argumentos `<saída>/runs/conferencia_etapa2.txt <corpus> <saída>/cache moe_ativos moe_totais moe_totais_sem_aux` |
+| Diagnóstico dessa conferência (GPU; `runs/conferencia_etapa2_diagnostico.txt`, citado nas Limitações do artigo) | `python diagnostico_conferencia.py cuda <saída>/runs/conferencia_etapa2_diagnostico.txt <corpus> <saída>/cache vanilla moe_ativos moe_totais` |
 | Impressão digital do código | `LC_ALL=C sha256sum analisar_moe.py benchmark.py comparar.py evaluate.py gptbr/*.py train.py \| sha256sum` |
 
 Com `--resume`, o mesmo comando inicia o treino (se não há checkpoint) ou o retoma do checkpoint mais
@@ -130,7 +138,7 @@ utilização ao longo do treino (`utilizacao.png`) e os números (`analise.json`
 | Treino 2: MoE, mesmos parâmetros ativos | `runs/moe_ativos/final.pt` | `ffe69de94f1d6134ac744989a9aabf23bd860e648fe7eb34d8aa194bfa1e75a6` | 1,1836 | a liberar |
 | Treino 3: MoE, mesmos parâmetros totais (melhor MoE) | `runs/moe_totais/final.pt` | `466626611307763e4aae403b2420ad7408d9e68fe13654fcfb0b5ff102191221` | 1,1830 | a liberar |
 | Ablação: treino 3 sem a loss de balanceamento | `runs/moe_totais_sem_aux/final.pt` | `86cb23b3d0584e44d363920464cdbb941a04732e0fc95d3792ea543b22d53eef` | 1,1879 | — |
-| Vanilla da mesma sessão dos MoE (só custo) | `runs/vanilla_etapa2/final.pt` | `a29df01f3e8f8c5316828abc483b4eda999539ff8b190b847c9c3bcdbe73937b` | 1,1837 | — |
+| Vanilla da mesma sessão dos MoE (custo e variação entre execuções) | `runs/vanilla_etapa2/final.pt` | `a29df01f3e8f8c5316828abc483b4eda999539ff8b190b847c9c3bcdbe73937b` | 1,1837 | — |
 | Treino 4: RoPE (melhor modelo) | `runs/rope/final.pt` | `7b709f8db181dea6f46779c8bf56890ad6c15d9f49782cd9592ab6de105be67e` | 1,1164 | a liberar |
 | LR de reserva (só se o treino 2 ou o 3 divergir) | — | não rodou: nenhum treino divergiu | — | — |
 
@@ -271,19 +279,16 @@ código do livro (`ch04/07_moe`, `qwen3.py`); a camada é `gptbr/modelo.py:MoEFe
 
 ## 6. Como entregar os checkpoints
 
-O `.gitignore` exclui `*.pt`. O `final.pt` do vanilla tem ~46 MB, abaixo do limite de 100 MB por arquivo do
-GitHub. Duas opções:
-
-1. copiar o `final.pt` para `runs/<nome>/` e versioná-lo com `git add -f runs/<nome>/final.pt`;
-2. anexá-lo a um Release do GitHub.
-
-Em qualquer caso, registre o SHA-256 na tabela da seção 3 antes do prazo e confira com
-`sha256sum -c final.sha256` na pasta do checkpoint. O `train.py` nunca sobrescreve um `final.pt` existente.
+O `.gitignore` exclui `*.pt`. Os `final.pt` do vanilla, do treino 3 e do treino 4 (~46 MB cada, abaixo do limite de
+100 MB por arquivo do GitHub) estão versionados com `git add -f runs/<nome>/final.pt`; os outros ficam no Drive
+(seção 3). O SHA-256 de cada um está na tabela da seção 3 e se confere com `sha256sum -c final.sha256` na pasta do
+checkpoint. O `train.py` nunca sobrescreve um `final.pt` existente.
 
 ## 7. Antes de versionar um treino
 
 Copie de `<saída>/runs/<nome>/` para `runs/<nome>/` do repositório: `log.csv`, `ambiente.jsonl`,
-`parametros.json`, `amostras.txt` e `final.sha256`. Os checkpoints de retomada (`ckpt/`) ficam de fora. No
+`parametros.json`, `amostras.txt` e `final.sha256` e, quando existirem, `moe.csv`, `evaluate_val*.txt`,
+`roteamento_val.npz` e `analise/`. Os checkpoints de retomada (`ckpt/`) ficam de fora. No
 Colab esses arquivos ficam no Drive. A última célula do notebook junta esses arquivos no `saidas.zip` e imprime
 o SHA-256 de cada `final.pt`.
 
@@ -292,7 +297,7 @@ o SHA-256 de cada `final.pt`.
 **Pipeline otimizado.** A `configs/vanilla.toml` liga as quatro otimizações exigidas pelo enunciado (p. 3):
 `amp = true` (autocast fp16 + `GradScaler`; a T4 não tem bf16 nativo), `atencao = "sdpa"`, `adamw_fused = true`
 e `compile = true`. É o padrão de todos os treinos. As configs de teste ligam as mesmas, exceto a
-`teste_cpu.toml`, que fica sem compile: em CPU com mais de uma thread, o backward compilado do embedding soma
+`teste_cpu.toml` e a `teste_cpu_moe.toml`, que ficam sem compile: em CPU com mais de uma thread, o backward compilado do embedding soma
 com `atomic_add` num laço OpenMP, e o treino deixa de ser reprodutível bit a bit, que é o que o
 `tests/retomada.py` exige. O compile em CPU fica coberto pelos testes e pelo C4 do benchmark em CPU.
 
@@ -317,7 +322,8 @@ se repetem nas duas passadas. Na 1ª passada, o clock caiu de ~1.300 MHz no C0 p
 
 **Varredura de `peak_lr`** (decidida em 2026-12-12). Quatro treinos completos, com 4e-4, 8e-4, 1,6e-3 e 3,2e-3,
 de configs iguais à `vanilla.toml` exceto o `peak_lr` (`configs/varredura_lr/`; um teste confere). O critério,
-pré-registrado em `hipoteses/etapa1.md` antes da rodada: a menor `val_loss` no passo final; uma execução com
+pré-registrado em `hipoteses/etapa1.md` antes da rodada (gravado em 2026-12-12, segundo o próprio arquivo; o
+repositório git só foi criado em 2026-12-14, depois da rodada): a menor `val_loss` no passo final; uma execução com
 NaN, divergência ou loss subindo no fim fica fora; se as duas melhores diferirem menos de 0,01, fica o menor
 `peak_lr`. Se o melhor cair na ponta da grade, entra mais um ponto antes da escolha. Foi o que aconteceu: o
 3,2e-3 venceu, e o adendo 1 (`hipoteses/etapa1-adendo1.md`; decisão do usuário em 2026-12-14) acrescentou dois
@@ -325,7 +331,7 @@ pontos de uma vez, 6,4e-3 e 1,28e-2, para a escolha não depender de uma 3ª ida
 grade (val_loss final 4,1155, contra 4,1721 do 1,28e-2 e 4,1811 do 3,2e-3), e o usuário o escolheu em
 2026-12-14. A execução `runs/peak_6.4e-3/` é o Treino 1 oficial, e a `vanilla.toml` passou a ser idêntica à
 config dela. O LR é ajustado só no vanilla e vale
-para os 4 treinos: isso favorece o vanilla nas comparações e vai para as limitações do artigo. De cada pasta
+para os 4 treinos: isso favorece o vanilla nas comparações e está no artigo (desvio v e Discussão). De cada pasta
 `runs/peak_<valor>/` são versionados também os `evaluate_val.txt` (o BPB de validação do `final.pt`).
 
 ## 9. Checkpoint da semana 1
@@ -356,8 +362,8 @@ A figura da varredura inteira é a `runs/varredura_lr/curvas.png`.
 | tokens de treino | 27.443.200 | `runs/vanilla/log.csv`, última linha, coluna `tokens` |
 | SHA-256 do `final.pt` | `e0161334…2d27` | `runs/vanilla/final.sha256` (`sha256sum -c final.sha256` dá `final.pt: OK`) |
 
-As execuções da 1ª ida à GPU levaram ~236 s, com ~230 mil tokens/s. Esta, da 2ª ida, rodou numa GPU mais lenta,
-com o mesmo código.
+As execuções da 1ª ida à GPU (`peak_4e-4` a `peak_3.2e-3`) levaram de 236 a 241 s, com medianas de 228 a 231 mil
+tokens/s. Esta, da 2ª ida, rodou numa GPU mais lenta, com o mesmo código (a mesma impressão digital).
 
 **Amostras** gulosas dos 3 prompts fixos (`runs/vanilla/amostras.txt`):
 
@@ -382,11 +388,13 @@ No contexto brasileiro, a partir da década de 1970, a partir de uma análise de
 A pesquisa se justifica pela necessidade de se compreender a importância da pesquisa, pois, a pesquisa
 ```
 
-A decodificação gulosa entra em laços de repetição. Temperatura, top-k e top-p ficam para outra etapa.
+A decodificação gulosa entra em laços de repetição. Temperatura, top-k e top-p são tarefa da trilha da graduação
+(enunciado, p. 2) e ficam fora deste trabalho.
 
 **Benchmark** (seção 8). Os números vêm de `runs/benchmark/benchmark.csv` (1ª passada) e
 `runs/benchmark_2/benchmark.csv` (2ª passada), colunas `tokens_s`, `ms_passo`, `mem_alocada_GiB`,
-`mem_reservada_GiB` e `primeiro_passo_s`. Em cada célula, 1ª / 2ª passada:
+`mem_reservada_GiB` e `primeiro_passo_s`. Em cada célula, 1ª / 2ª passada, menos na memória, que é alocada /
+reservada (igual nas duas passadas):
 
 | Config | O que muda | tokens/s | × C0 | × anterior | ms/passo | alocada / reservada (GiB) | 1º passo (s) |
 |---|---|---|---|---|---|---|---|
@@ -408,6 +416,28 @@ A decodificação gulosa entra em laços de repetição. Temperatura, top-k e to
 - No C4, os mesmos kernels de GEMM e de atenção levaram 1,4–1,5× o tempo do C3, sinal de clock do SM mais baixo,
   então o ganho do compile está subestimado. O 1º passo do C4 inclui ~31 s de compilação.
 
+**Por que cada otimização ganhou (ou não).** Previsão de `hipoteses/etapa1.md` (H1 a H4) contra o medido. Tempos de
+GPU por passo da 1ª passada (`runs/benchmark/perfil_C<n>.txt`, linhas 3 a 9) e memória alocada do `benchmark.csv`.
+- **AMP fp16** (previsto: 1,5–2,3× e memória a 75–90% da do C0; medido: 1,70/1,76× e 83%, de 5,74 para 4,76 GiB): as
+  matmuls passam aos tensor cores em fp16, e o GEMM cai de 181,4 para 31,6 ms por passo; a cross-entropy, de 29,4 para
+  10,6 ms. As conversões de dtype (`aten::copy_`) vão de 7,9 para 39,0 ms por passo, e o resto do elementwise cai
+  ~12 ms: o saldo é +18,7 ms (de 120,6 para 139,3). A GELU e a LayerNorm do livro continuam em fp32, e o ganho do
+  passo fica longe dos 5,7× do GEMM.
+- **SDPA** (previsto: 1,04–1,15× e −0,35 a −0,50 GiB; medido: 1,16/1,15× e −0,44 GiB): o kernel fundido não
+  materializa a matriz de scores de 64 × 4 × 256 × 256 por camada nem passa sobre ela na escala, na máscara e no
+  dropout. O elementwise cai 22,7 ms e o GEMM, 5,3 ms; os kernels de atenção custam 2,0 ms a mais que a softmax do
+  livro (de 4,6 para 6,6 ms). A memória cai porque o backward recomputa os blocos em vez de guardar a matriz.
+- **AdamW fused** (previsto: 1,00–1,05× e memória igual; medido: 1,02/1,03×, abaixo da deriva, e memória igual): o
+  otimizador cai de 4,80 para 2,37 ms, mas era só 2,9% do passo de ~165 ms, e somem os 1.150 `.item()` dos 10 passos
+  (1.140 do contador de passos do foreach e 10 do `found_inf` lido pelo `scaler.step`). O tempo de GPU do passo cai
+  3,0 ms (1,8%), da ordem do ganho medido: nesta escala o otimizador pesa pouco.
+- **`torch.compile`** (previsto: 1,7–3,7× e −1,5 a −3,2 GiB; medido: 2,31/2,10× e −2,85 GiB, de 4,32 para 1,47): com
+  d = 256, as GEMMs são pequenas, e 72% do tempo de GPU do C3 está em operações elementwise limitadas pela banda de
+  memória. O Inductor funde essas cadeias (LayerNorm e GELU do livro, dropouts, conversões e a cross-entropy) em
+  kernels Triton: o elementwise cai de 116,3 para 14,4 ms, e os kernels lançados por passo, de 693 para 282. GEMM e
+  atenção ficam nos mesmos kernels. A memória cai porque o backward recomputa os intermediários baratos em vez de
+  guardá-los e a cross-entropy compilada não guarda os log-probs.
+
 **Comparação com o treino de referência do professor.** O 4,90 de val_loss do treino de referência do notebook do
 professor não é comparável com o 4,1155 daqui. Aquele número vem dos 5 primeiros lotes da validação (5,2% dela),
 com LR constante de 4e-4; o daqui vem da validação inteira, com warmup e cosseno.
@@ -416,8 +446,7 @@ com LR constante de 4e-4; o daqui vem da validação inteira, com warmup e cosse
 otimista. O BPB de teste, quando o conjunto de teste for liberado, mede sem esse viés. O LR foi ajustado só no
 vanilla e vale para os 4 treinos.
 
-**Treino 4.** Uma modificação do treino 4 fora de RoPE, GQA e RMSNorm + SwiGLU precisa da aprovação do professor
-até este checkpoint.
+**Treino 4.** É o RoPE, uma das opções do enunciado (p. 3), sem precisar de aprovação; seção 11.
 
 ## 10. Etapa 2: Mixture of Experts (treinos 2 e 3)
 
@@ -436,8 +465,8 @@ balanceamento estilo Switch Transformer (seção 4, "Desvios da Etapa 2"). Os Mo
 | Ablação: treino 3 sem a loss auxiliar | `moe_totais_sem_aux.toml` | 128 | 11.429.376 | 9.847.296 | 2.117.632 / 535.552 | 12.402.688 / 15.548.416 |
 
 Os números são do `contar_parametros` (`gptbr/modelo.py`), conferidos por `tests/test_moe.py`. Ativos por token =
-totais − (E − k) especialistas por camada. FLOPs de forward por token, na convenção da seção 12.3 do relatório da
-Etapa 1: 2 × (pesos das matmuls, sem `tok_emb` e `pos_emb`, com a cabeça) + 4 × n_layers × n_ctx × d; os teóricos
+totais − (E − k) especialistas por camada. FLOPs de forward por token, na convenção de `contar_parametros`
+(`gptbr/modelo.py`): 2 × (pesos das matmuls, sem `tok_emb` e `pos_emb`, com a cabeça) + 4 × n_layers × n_ctx × d; os teóricos
 contam só os k especialistas escolhidos, e os executados, os E do despacho denso. Sobre o vanilla, os ativos do
 treino 2 têm +2.304 por camada (o roteador, 2.048, e o bias de saída do 2º especialista, 256), e os totais do treino 3,
 +3.840 por camada (o roteador, 2.048, e 7 biases de saída a mais, 1.792). Nos FLOPs os biases não contam: o excesso é
@@ -446,7 +475,8 @@ treino 3.
 
 **Decisões do usuário (2026-12-14)**, gravadas antes da rodada em `hipoteses/etapa2.md`: despacho denso; f pela 1ª
 escolha; sem z-loss; com a ablação sem a loss auxiliar; o vanilla rodado de novo na mesma sessão
-(`runs/vanilla_etapa2/`), só para tokens/s, memória e tempo; se o treino 2 ou o 3 divergir, LR de reserva de 3.2e-3
+(`runs/vanilla_etapa2/`), para tokens/s, memória e tempo e como conferência da val_loss (a menos de 0,01 da
+oficial); se o treino 2 ou o 3 divergir, LR de reserva de 3.2e-3
 e depois 1.6e-3 (configs `_lr3.2e-3` e `_lr1.6e-3`), como desvio declarado, com o vanilla do mesmo LR
 (`runs/peak_<valor>/`) como controle; os critérios de colapso, de empate e de especialização; a análise por área com
 os 11 centros, o agrupamento dos centros homogêneos e macroáreas por curso (`configs/macroareas_curso.csv`); e os
@@ -459,7 +489,9 @@ especialização por área, com P(e|c)/P(e), a informação mútua normalizada e
 P_esperado(e|c) = Σ_tok P(tok|c) · P(e|tok), que separa o efeito de área do efeito de vocabulário.
 
 **Resultados** (rodada de 2026-12-14; os vereditos, as curvas ponto a ponto, as amostras e a análise dos especialistas
-estão em `artigo/resultados.md`). Tabela do `comparar.py` (seção 2), com o treino 4 (seção 11):
+estão em `artigo/resultados.md`). Tabela do `comparar.py` (seção 2), com o treino 4 (seção 11), que rodou numa 2ª
+execução do notebook, com o código do treino 4 (`runs/rope/ambiente.jsonl`): os logs não dizem se foi a mesma GPU, e os
+tokens/s e o tempo dele ficam fora da comparação de custo.
 
 | execução | val_loss final | val_ppl final | val_bpb final | menor val_loss | tokens/s (mediana) | pico do treino (GiB) | pico da execução (GiB) | tempo_s | parâmetros totais | ativos por token | FFN totais | FFN ativos | FLOPs/token teóricos | FLOPs/token executados |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -472,13 +504,19 @@ estão em `artigo/resultados.md`). Tabela do `comparar.py` (seção 2), com o tr
 
 ![Curvas dos treinos: loss de treino e de validação, LR e norma do gradiente](runs/comparacao/curvas.png)
 
+As hipóteses têm a numeração de `hipoteses/etapa2.md`. No artigo, a H1 junta as H1 e H2 daqui, as H3 a H5 viram H2 a
+H4, e a H5 é a do RoPE (`hipoteses/treino4.md`).
+
 - Nenhum treino divergiu, e o LR de reserva não rodou.
 - H1 confirmada pelo intervalo: o treino 2 termina em 4,1034, 0,0121 abaixo do vanilla. A curva não sustenta a
   vantagem, e contra o vanilla da mesma sessão é empate (−0,0006).
-- H2 refutada: o treino 3 termina em 4,1013, abaixo do vanilla e não acima.
+- H2 refutada: o treino 3 termina em 4,1013, fora do intervalo previsto (4,135 a 4,195) e não acima do vanilla: 0,0143
+  abaixo do oficial, do tamanho da diferença entre os dois vanilla (0,0116), e empate com o da mesma sessão (−0,0027).
 - H3 confirmada em tokens/s e tempo (treino 2 com 0,551× os tokens/s do vanilla da mesma sessão) e refutada na
   memória, que ficou acima do previsto.
-- H4 confirmada: com a loss auxiliar, a entropia da carga não cai abaixo de 0,965; sem ela, há colapso nas 4 camadas.
+- H4 confirmada: com a loss auxiliar, a entropia da carga do val fica acima de 0,96 em todos os pontos de validação
+  (nos intervalos de treino, cai a 0,81 no passo 70, ainda no warmup); sem ela, há colapso pelo critério nas 4 camadas
+  (na camada 0, só pela regra de algum especialista abaixo de 1% dos tokens).
 - H5 confirmada por tipo de token e refutada por área: depois do controle pelo vocabulário, ainda há pares acima do
   critério.
 - O vanilla rodado de novo na sessão dos MoE terminou 0,0116 abaixo do oficial, e a conferência pré-registrada pedia

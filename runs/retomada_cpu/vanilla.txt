@@ -1,0 +1,21 @@
+Pasta temporária: /tmp/retomada_32hm9i0g
+total=85 warmup=17 checkpoints=[4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 85] quedas em 6 e 22
+$ /home/iago/mestrado/llm/projeto/.venv-atividade1/bin/python train.py --config /home/iago/mestrado/llm/projeto/atividade1-gpt2-ptbr/configs/teste_cpu.toml --data-dir /tmp/retomada_32hm9i0g/corpus --cache-dir /home/iago/mestrado/llm/projeto/atividade1-gpt2-ptbr/cache --out /tmp/retomada_32hm9i0g/A1
+    impressão digital: 9c2aa4457d04f42ec089631e9b4790f0fbcdc76c998d35ea908cb7cf2694c7e4
+    Fim do treino: /tmp/retomada_32hm9i0g/A1/final.pt
+$ /home/iago/mestrado/llm/projeto/.venv-atividade1/bin/python train.py --config /home/iago/mestrado/llm/projeto/atividade1-gpt2-ptbr/configs/teste_cpu.toml --data-dir /tmp/retomada_32hm9i0g/corpus --cache-dir /home/iago/mestrado/llm/projeto/atividade1-gpt2-ptbr/cache --out /tmp/retomada_32hm9i0g/B --resume --max-steps 6
+    impressão digital: 9c2aa4457d04f42ec089631e9b4790f0fbcdc76c998d35ea908cb7cf2694c7e4
+$ /home/iago/mestrado/llm/projeto/.venv-atividade1/bin/python train.py --config /home/iago/mestrado/llm/projeto/atividade1-gpt2-ptbr/configs/teste_cpu.toml --data-dir /tmp/retomada_32hm9i0g/corpus --cache-dir /home/iago/mestrado/llm/projeto/atividade1-gpt2-ptbr/cache --out /tmp/retomada_32hm9i0g/B --resume --max-steps 22
+    impressão digital: 9c2aa4457d04f42ec089631e9b4790f0fbcdc76c998d35ea908cb7cf2694c7e4
+    Retomando de /tmp/retomada_32hm9i0g/B/ckpt/ckpt_000004.pt
+$ /home/iago/mestrado/llm/projeto/.venv-atividade1/bin/python train.py --config /home/iago/mestrado/llm/projeto/atividade1-gpt2-ptbr/configs/teste_cpu.toml --data-dir /tmp/retomada_32hm9i0g/corpus --cache-dir /home/iago/mestrado/llm/projeto/atividade1-gpt2-ptbr/cache --out /tmp/retomada_32hm9i0g/B --resume
+    impressão digital: 9c2aa4457d04f42ec089631e9b4790f0fbcdc76c998d35ea908cb7cf2694c7e4
+    Checkpoint ilegível, tentando o anterior: /tmp/retomada_32hm9i0g/B/ckpt/ckpt_000020.pt (PytorchStreamReader failed reading zip archive: failed finding central directory. This is an internal miniz error. If you are seeing this error, there is a high likelihood that your checkpoint file is corrupted. This can happen if the checkpoint was not saved properly, was transferred incorrectly, or the file was modified after saving.)
+    Retomando de /tmp/retomada_32hm9i0g/B/ckpt/ckpt_000016.pt
+    Fim do treino: /tmp/retomada_32hm9i0g/B/final.pt
+escala_amp nos checkpoints usados na retomada: {4: '65536.0', 16: '65536.0', 20: '65536.0'}
+escala_amp mudou antes de algum checkpoint usado na retomada: não
+OK: passos refeitos [5, 6] e [17, 18, 19, 20, 21, 22], as 85 linhas do CSV (passo, tokens, lr, train_loss, val_loss, val_ppl, val_bpb, grad_norm, escala_amp) e os pesos finais são idênticos; SHA-256 dos final.pt = 6cdaf63a48a2d37c6fd449790f381e04e32e66869e634d7444c33b5fe2790dd5
+Última linha do CSV de B: val_loss=9.565612299791377 val_bpb=2.8451977076483606
+Confira com: python evaluate.py --ckpt /tmp/retomada_32hm9i0g/B/final.pt --arquivo /tmp/retomada_32hm9i0g/corpus/val.txt --tokenizer /tmp/retomada_32hm9i0g/corpus/tokenizer_16k/tokenizer.json
+Pasta temporária (não apagada): /tmp/retomada_32hm9i0g
