@@ -1,0 +1,1 @@
+{"data_hora": "2026-12-14T04:18:12+00:00", "passo_inicial": 0, "checkpoint": null, "python": "3.13.18", "torch": "2.14.1+cu130", "cuda": "13.0", "triton": "3.8.0", "tokenizers": "0.23.3", "gpu": "Tesla T4", "capability": [7, 5], "threads": 1, "impressao_digital": "9f90b4e1b7dba9d01fc2a0cb9af484e86608deeaf0d44d26af01ab553dae7e9f"}

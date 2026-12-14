@@ -1,0 +1,28 @@
+Pasta temporária: /tmp/retomada_6txm0sy5
+total=51 warmup=10 checkpoints=[4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 51] quedas em 6 e 14
+$ /usr/bin/python3 train.py --config /content/atividade1-gpt2-ptbr/configs/teste_gpu.toml --data-dir /tmp/retomada_6txm0sy5/corpus --cache-dir /tmp/cache_retomada --out /tmp/retomada_6txm0sy5/A1
+    impressão digital: 9f90b4e1b7dba9d01fc2a0cb9af484e86608deeaf0d44d26af01ab553dae7e9f
+    Fim do treino: /tmp/retomada_6txm0sy5/A1/final.pt
+$ /usr/bin/python3 train.py --config /content/atividade1-gpt2-ptbr/configs/teste_gpu.toml --data-dir /tmp/retomada_6txm0sy5/corpus --cache-dir /tmp/cache_retomada --out /tmp/retomada_6txm0sy5/A2
+    impressão digital: 9f90b4e1b7dba9d01fc2a0cb9af484e86608deeaf0d44d26af01ab553dae7e9f
+    Fim do treino: /tmp/retomada_6txm0sy5/A2/final.pt
+$ /usr/bin/python3 train.py --config /content/atividade1-gpt2-ptbr/configs/teste_gpu.toml --data-dir /tmp/retomada_6txm0sy5/corpus --cache-dir /tmp/cache_retomada --out /tmp/retomada_6txm0sy5/B --resume --max-steps 6
+    impressão digital: 9f90b4e1b7dba9d01fc2a0cb9af484e86608deeaf0d44d26af01ab553dae7e9f
+$ /usr/bin/python3 train.py --config /content/atividade1-gpt2-ptbr/configs/teste_gpu.toml --data-dir /tmp/retomada_6txm0sy5/corpus --cache-dir /tmp/cache_retomada --out /tmp/retomada_6txm0sy5/B --resume --max-steps 14
+    impressão digital: 9f90b4e1b7dba9d01fc2a0cb9af484e86608deeaf0d44d26af01ab553dae7e9f
+    Retomando de /tmp/retomada_6txm0sy5/B/ckpt/ckpt_000004.pt
+$ /usr/bin/python3 train.py --config /content/atividade1-gpt2-ptbr/configs/teste_gpu.toml --data-dir /tmp/retomada_6txm0sy5/corpus --cache-dir /tmp/cache_retomada --out /tmp/retomada_6txm0sy5/B --resume
+    impressão digital: 9f90b4e1b7dba9d01fc2a0cb9af484e86608deeaf0d44d26af01ab553dae7e9f
+    Checkpoint ilegível, tentando o anterior: /tmp/retomada_6txm0sy5/B/ckpt/ckpt_000012.pt (PytorchStreamReader failed reading zip archive: failed finding central directory. This is an internal miniz error. If you are seeing this error, there is a high likelihood that your checkpoint file is corrupted. This can happen if the checkpoint was not saved properly, was transferred incorrectly, or the file was modified after saving.)
+    Retomando de /tmp/retomada_6txm0sy5/B/ckpt/ckpt_000008.pt
+    Fim do treino: /tmp/retomada_6txm0sy5/B/final.pt
+escala_amp nos checkpoints usados na retomada: {4: '65536.0', 8: '65536.0', 12: '65536.0'}
+escala_amp mudou antes de algum checkpoint usado na retomada: não
+passos refeitos: max|loss B - sessão que caiu| = 1.907e-06 (limite 1e-4)
+ruído da GPU:    max|A2 - A1| = 5.722e-06
+retomada:        max|B - A1| = 5.722e-06 (limite 10 x ruído = 5.722e-05)
+pesos finais:    max|B - A1| = 4.256e-05; SHA-256 iguais: False
+OK
+Última linha do CSV de B: val_loss=7.479178619384766 val_bpb=2.228008162164822
+Confira com: python evaluate.py --ckpt /tmp/retomada_6txm0sy5/B/final.pt --arquivo /tmp/retomada_6txm0sy5/corpus/val.txt --tokenizer /tmp/retomada_6txm0sy5/corpus/tokenizer_16k/tokenizer.json
+Pasta temporária (não apagada): /tmp/retomada_6txm0sy5

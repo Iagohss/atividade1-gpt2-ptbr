@@ -1,0 +1,28 @@
+# Teste de retomada na GPU (tests/retomada.py --dispositivo cuda): modelo da config base, poucos passos.
+seed = 123
+
+[modelo]            # igual à vanilla.toml
+vocab_size = 16000
+context_length = 256
+emb_dim = 256
+n_heads = 4
+n_layers = 4
+drop_rate = 0.1
+qkv_bias = false
+atencao = "sdpa"
+
+[treino]            # igual à vanilla.toml, menos warmup, log e checkpoint
+batch_size = 64
+peak_lr = 6.4e-3
+initial_lr = 3e-5
+min_lr = 1e-6
+# 0.2, e não o 0.05 da vanilla.toml: o tests/retomada.py exige a 1ª queda (passo ckpt_every + 2 = 6) dentro
+# do warmup, e com 0.05 os 51 passos deste teste teriam só 2 passos de warmup
+warmup_frac = 0.2
+weight_decay = 0.1
+max_norm = 1.0
+amp = true
+adamw_fused = true
+compile = true
+log_every = 1
+ckpt_every = 4

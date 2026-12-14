@@ -1,0 +1,201 @@
+Perfil de C4: 10 passos sob o torch.profiler (CPU, CUDA)
+tempo de parede por passo (com o profiler): 72.04 ms
+tempo de GPU por passo (soma das linhas de kernel): 70.37 ms
+tempo próprio na GPU por categoria, por passo:
+  GEMM: 36.28 ms (51.6%)
+  elementwise e outros: 14.37 ms (20.4%)
+  atenção (kernel do SDPA): 9.10 ms (12.9%)
+  cross-entropy: 8.20 ms (11.7%)
+  otimizador, clip e unscale: 2.42 ms (3.4%)
+sincronizações nos 10 passos (chamadas e tempo próprio de CPU):
+  aten::item: 0 chamadas, 0.00 ms
+  cudaStreamSynchronize: 20 chamadas, 489.84 ms
+ops e kernels de atenção (chamadas): aten::_scaled_dot_product_efficient_attention (40); aten::_efficient_attention_forward (40); fmha_cutlassF_f16_aligned_64x64_rf_sm75(PyTorchMemEffAttention::AttentionKernel<cutlass::half_t, cutlass::arch::Sm75, true, 64, 64, 64, true, true>::Params) (40); aten::_scaled_dot_product_efficient_attention_backward (40); aten::_efficient_attention_backward (40); fmha_cutlassB_f16_aligned_64x64_k64_dropout_sm75(PyTorchMemEffAttention::AttentionBackwardKernel<cutlass::arch::Sm75, cutlass::half_t, true, true, false, 64, 64, 64, false>::Params) (40)
+
+key_averages() inteira, por self_device_time_total (o tempo total contaria os kernels dos filhos duas vezes):
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                               aten::mm         2.07%      14.597ms         3.04%      21.447ms      34.042us     318.229ms        45.22%     318.229ms     505.126us           630  
+turing_fp16_s1688gemm_fp16_128x256_ldg8_f2f_stages_3...         0.00%       0.000us         0.00%       0.000us       0.000us      82.665ms        11.75%      82.665ms     918.500us            90  
+         turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn         0.00%       0.000us         0.00%       0.000us       0.000us      76.717ms        10.90%      76.717ms       7.672ms            10  
+turing_fp16_s1688gemm_fp16_256x128_ldg8_f2f_stages_3...         0.00%       0.000us         0.00%       0.000us       0.000us      74.400ms        10.57%      74.400ms       1.488ms            50  
+                    aten::_efficient_attention_backward         0.16%       1.155ms         0.55%       3.897ms      97.415us      65.690ms         9.33%      68.669ms       1.717ms            40  
+fmha_cutlassB_f16_aligned_64x64_k64_dropout_sm75(PyT...         0.00%       0.000us         0.00%       0.000us       0.000us      65.690ms         9.33%      65.690ms       1.642ms            40  
+                                            aten::addmm         0.52%       3.683ms         0.69%       4.853ms      40.439us      44.662ms         6.35%      44.662ms     372.182us           120  
+    turing_fp16_s1688gemm_fp16_128x128_ldg8_relu_f2f_tn         0.00%       0.000us         0.00%       0.000us       0.000us      44.662ms         6.35%      44.662ms     372.182us           120  
+triton_red_fused__log_softmax__log_softmax_backward_...         0.04%     272.291us         0.06%     410.200us      41.020us      44.577ms         6.33%      44.577ms       4.458ms            10  
+triton_red_fused__log_softmax__log_softmax_backward_...         0.00%       0.000us         0.00%       0.000us       0.000us      44.577ms         6.33%      44.577ms       4.458ms            10  
+triton_red_fused__log_softmax_prepare_softmax_online...         0.02%     144.658us         0.03%     217.561us      21.756us      37.137ms         5.28%      37.137ms       3.714ms            10  
+triton_red_fused__log_softmax_prepare_softmax_online...         0.00%       0.000us         0.00%       0.000us       0.000us      37.137ms         5.28%      37.137ms       3.714ms            10  
+turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_3...         0.00%       0.000us         0.00%       0.000us       0.000us      25.843ms         3.67%      25.843ms     161.516us           160  
+                     aten::_efficient_attention_forward         0.14%     994.466us         0.36%       2.535ms      63.379us      25.277ms         3.59%      25.277ms     631.937us            40  
+fmha_cutlassF_f16_aligned_64x64_rf_sm75(PyTorchMemEf...         0.00%       0.000us         0.00%       0.000us       0.000us      25.277ms         3.59%      25.277ms     631.937us            40  
+turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_3...         0.00%       0.000us         0.00%       0.000us       0.000us      19.482ms         2.77%      19.482ms     162.346us           120  
+triton_poi_fused__to_copy_add_mul_pow_sqrt_tanh_back...         0.05%     325.035us         0.07%     523.168us      17.439us      18.813ms         2.67%      18.813ms     627.107us            30  
+triton_poi_fused__to_copy_add_mul_pow_sqrt_tanh_back...         0.00%       0.000us         0.00%       0.000us       0.000us      18.813ms         2.67%      18.813ms     627.107us            30  
+turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_stages_3...         0.00%       0.000us         0.00%       0.000us       0.000us      18.283ms         2.60%      18.283ms     114.271us           160  
+         turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_nn         0.00%       0.000us         0.00%       0.000us       0.000us      18.243ms         2.59%      18.243ms     456.076us            40  
+triton_poi_fused__to_copy_add_mul_pow_sqrt_tanh_view...         0.06%     435.439us         0.09%     646.227us      21.541us      17.867ms         2.54%      17.867ms     595.555us            30  
+triton_poi_fused__to_copy_add_mul_pow_sqrt_tanh_view...         0.00%       0.000us         0.00%       0.000us       0.000us      17.867ms         2.54%      17.867ms     595.555us            30  
+                              Optimizer.step#AdamW.step         0.00%       0.000us         0.00%       0.000us       0.000us      14.517ms         2.06%      14.517ms       1.452ms            10  
+                                    aten::_fused_adamw_         0.07%     462.477us         0.10%     700.513us      35.026us      14.228ms         2.02%      14.228ms     711.387us            20  
+void at::native::(anonymous namespace)::multi_tensor...         0.00%       0.000us         0.00%       0.000us       0.000us      14.228ms         2.02%      14.228ms     711.387us            20  
+triton_per_fused__to_copy_add_div_mean_mul_native_dr...         0.11%     798.237us         0.15%       1.038ms      34.597us      13.041ms         1.85%      13.041ms     434.684us            30  
+triton_per_fused__to_copy_add_div_mean_mul_native_dr...         0.00%       0.000us         0.00%       0.000us       0.000us      13.041ms         1.85%      13.041ms     434.684us            30  
+triton_per_fused__to_copy_add_div_expand_mul_native_...         0.09%     654.066us         0.13%     909.750us      22.744us      12.074ms         1.72%      12.074ms     301.851us            40  
+triton_per_fused__to_copy_add_div_expand_mul_native_...         0.00%       0.000us         0.00%       0.000us       0.000us      12.074ms         1.72%      12.074ms     301.851us            40  
+triton_per_fused__to_copy_add_div_mean_mul_native_dr...         0.14%     964.605us         0.18%       1.287ms      32.182us      11.084ms         1.58%      11.084ms     277.107us            40  
+triton_per_fused__to_copy_add_div_mean_mul_native_dr...         0.00%       0.000us         0.00%       0.000us       0.000us      11.084ms         1.58%      11.084ms     277.107us            40  
+triton_per_fused__to_copy_add_div_expand_mul_native_...         0.08%     539.690us         0.10%     727.746us      24.258us      11.069ms         1.57%      11.069ms     368.954us            30  
+triton_per_fused__to_copy_add_div_expand_mul_native_...         0.00%       0.000us         0.00%       0.000us       0.000us      11.069ms         1.57%      11.069ms     368.954us            30  
+      triton_red_fused__to_copy_add_div_mul_sum_view_13         0.07%     523.469us         0.10%     716.515us      23.884us       7.217ms         1.03%       7.217ms     240.582us            30  
+      triton_red_fused__to_copy_add_div_mul_sum_view_13         0.00%       0.000us         0.00%       0.000us       0.000us       7.217ms         1.03%       7.217ms     240.582us            30  
+           triton_red_fused__to_copy_div_mul_sum_view_2         0.10%     694.841us         0.14%       1.018ms      20.357us       6.605ms         0.94%       6.605ms     132.102us            50  
+           triton_red_fused__to_copy_div_mul_sum_view_2         0.00%       0.000us         0.00%       0.000us       0.000us       6.605ms         0.94%       6.605ms     132.102us            50  
+triton_red_fused__to_copy_add_mul_pow_sqrt_sum_tanh_...         0.08%     583.245us         0.13%     891.396us      22.285us       6.129ms         0.87%       6.129ms     153.224us            40  
+triton_red_fused__to_copy_add_mul_pow_sqrt_sum_tanh_...         0.00%       0.000us         0.00%       0.000us       0.000us       6.129ms         0.87%       6.129ms     153.224us            40  
+triton_per_fused__to_copy_add_div_embedding_dense_ba...         0.03%     237.315us         0.04%     303.985us      30.399us       5.676ms         0.81%       5.676ms     567.648us            10  
+triton_per_fused__to_copy_add_div_embedding_dense_ba...         0.00%       0.000us         0.00%       0.000us       0.000us       5.676ms         0.81%       5.676ms     567.648us            10  
+triton_per_fused__to_copy_add_div_mean_mul_native_dr...         0.04%     292.550us         0.05%     381.461us      38.146us       4.077ms         0.58%       4.077ms     407.653us            10  
+triton_per_fused__to_copy_add_div_mean_mul_native_dr...         0.00%       0.000us         0.00%       0.000us       0.000us       4.077ms         0.58%       4.077ms     407.653us            10  
+       aten::_amp_foreach_non_finite_check_and_unscale_         0.02%     145.732us         0.04%     271.007us      27.101us       3.979ms         0.57%       3.979ms     397.857us            10  
+void at::native::(anonymous namespace)::multi_tensor...         0.00%       0.000us         0.00%       0.000us       0.000us       3.979ms         0.57%       3.979ms     397.857us            10  
+triton_poi_fused__to_copy_add_mul_pow_sqrt_tanh_tanh...         0.01%      96.934us         0.02%     161.855us      16.186us       3.899ms         0.55%       3.899ms     389.874us            10  
+triton_poi_fused__to_copy_add_mul_pow_sqrt_tanh_tanh...         0.00%       0.000us         0.00%       0.000us       0.000us       3.899ms         0.55%       3.899ms     389.874us            10  
+                                    aten::_foreach_mul_         0.03%     206.007us         0.05%     350.232us      35.023us       3.862ms         0.55%       3.862ms     386.188us            10  
+void at::native::(anonymous namespace)::multi_tensor...         0.00%       0.000us         0.00%       0.000us       0.000us       3.862ms         0.55%       3.862ms     386.188us            10  
+triton_red_fused__to_copy_native_dropout_backward_su...         0.18%       1.255ms         0.27%       1.914ms      23.928us       3.244ms         0.46%       3.244ms      40.555us            80  
+triton_red_fused__to_copy_native_dropout_backward_su...         0.00%       0.000us         0.00%       0.000us       0.000us       3.244ms         0.46%       3.244ms      40.555us            80  
+                                            aten::fill_         0.11%     742.644us         0.22%       1.570ms      22.428us       3.060ms         0.43%       3.060ms      43.712us            70  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       2.979ms         0.42%       2.979ms      74.474us            40  
+          triton_red_fused__to_copy_add_mul_sum_view_18         0.02%     138.237us         0.03%     200.966us      20.097us       2.796ms         0.40%       2.796ms     279.586us            10  
+          triton_red_fused__to_copy_add_mul_sum_view_18         0.00%       0.000us         0.00%       0.000us       0.000us       2.796ms         0.40%       2.796ms     279.586us            10  
+triton_poi_fused__to_copy_add_mul_pow_sqrt_tanh_view...         0.02%     145.054us         0.04%     270.921us      27.092us       2.697ms         0.38%       2.697ms     269.749us            10  
+triton_poi_fused__to_copy_add_mul_pow_sqrt_tanh_view...         0.00%       0.000us         0.00%       0.000us       0.000us       2.697ms         0.38%       2.697ms     269.749us            10  
+triton_per_fused__to_copy_add_div_embedding_mean_mul...         0.04%     277.279us         0.05%     379.195us      37.920us       2.667ms         0.38%       2.667ms     266.700us            10  
+triton_per_fused__to_copy_add_div_embedding_mean_mul...         0.00%       0.000us         0.00%       0.000us       0.000us       2.667ms         0.38%       2.667ms     266.700us            10  
+void cublasLt::splitKreduce_kernel<32, 16, int, __ha...         0.00%       0.000us         0.00%       0.000us       0.000us       2.515ms         0.36%       2.515ms      12.575us           200  
+triton_per_fused__to_copy_add_div_expand_mul_native_...         0.03%     225.867us         0.04%     302.153us      30.215us       2.354ms         0.33%       2.354ms     235.433us            10  
+triton_per_fused__to_copy_add_div_expand_mul_native_...         0.00%       0.000us         0.00%       0.000us       0.000us       2.354ms         0.33%       2.354ms     235.433us            10  
+                                    aten::_foreach_norm         0.26%       1.861ms         0.38%       2.653ms     265.267us       2.010ms         0.29%       2.043ms     204.279us            10  
+void at::native::(anonymous namespace)::multi_tensor...         0.00%       0.000us         0.00%       0.000us       0.000us       1.951ms         0.28%       1.951ms     195.086us            10  
+triton_per_fused_embedding_dense_backward_native_dro...         0.02%     111.896us         0.02%     170.872us      17.087us       1.454ms         0.21%       1.454ms     145.410us            10  
+triton_per_fused_embedding_dense_backward_native_dro...         0.00%       0.000us         0.00%       0.000us       0.000us       1.454ms         0.21%       1.454ms     145.410us            10  
+                               cudaPointerGetAttributes         0.01%      75.469us         0.01%      75.469us       3.773us       1.283ms         0.18%       1.283ms      64.169us            20  
+                            triton_poi_fused__to_copy_1         0.02%     176.315us         0.04%     256.700us      25.670us       1.051ms         0.15%       1.051ms     105.072us            10  
+                            triton_poi_fused__to_copy_1         0.00%       0.000us         0.00%       0.000us       0.000us       1.051ms         0.15%       1.051ms     105.072us            10  
+                         triton_poi_fused__to_copy_t_11         0.03%     186.307us         0.04%     268.068us      26.807us     952.133us         0.14%     952.133us      95.213us            10  
+                         triton_poi_fused__to_copy_t_11         0.00%       0.000us         0.00%       0.000us       0.000us     952.133us         0.14%     952.133us      95.213us            10  
+                          triton_poi_fused__to_copy_t_0         0.33%       2.315ms         0.53%       3.762ms      23.510us     773.452us         0.11%     773.452us       4.834us           160  
+                          triton_poi_fused__to_copy_t_0         0.00%       0.000us         0.00%       0.000us       0.000us     773.452us         0.11%     773.452us       4.834us           160  
+triton_poi_fused_embedding_dense_backward_native_dro...         0.01%      97.017us         0.02%     173.512us      17.351us     714.284us         0.10%     714.284us      71.428us            10  
+triton_poi_fused_embedding_dense_backward_native_dro...         0.00%       0.000us         0.00%       0.000us       0.000us     714.284us         0.10%     714.284us      71.428us            10  
+                            triton_poi_fused__to_copy_4         0.12%     845.475us         0.19%       1.352ms      16.899us     690.410us         0.10%     690.410us       8.630us            80  
+                            triton_poi_fused__to_copy_4         0.00%       0.000us         0.00%       0.000us       0.000us     690.410us         0.10%     690.410us       8.630us            80  
+                           triton_poi_fused__to_copy_12         0.31%       2.203ms         0.47%       3.284ms      20.524us     671.501us         0.10%     671.501us       4.197us           160  
+                           triton_poi_fused__to_copy_12         0.00%       0.000us         0.00%       0.000us       0.000us     671.501us         0.10%     671.501us       4.197us           160  
+                                  cudaStreamIsCapturing         0.03%     207.036us         0.03%     207.036us       1.882us     628.078us         0.09%     628.078us       5.710us           110  
+                   triton_per_fused__to_copy_sum_view_3         0.25%       1.748ms         0.41%       2.876ms      15.977us     618.310us         0.09%     618.310us       3.435us           180  
+                   triton_per_fused__to_copy_sum_view_3         0.00%       0.000us         0.00%       0.000us       0.000us     618.310us         0.09%     618.310us       3.435us           180  
+                            triton_poi_fused__to_copy_7         0.11%     748.192us         0.18%       1.261ms      15.759us     493.111us         0.07%     493.111us       6.164us            80  
+                            triton_poi_fused__to_copy_7         0.00%       0.000us         0.00%       0.000us       0.000us     493.111us         0.07%     493.111us       6.164us            80  
+                                            aten::copy_         0.10%     679.692us        69.64%     491.546ms       8.192ms     430.641us         0.06%       1.710ms      28.499us            60  
+triton_per_fused__to_copy_native_dropout_backward_su...         0.12%     860.270us         0.20%       1.403ms      17.536us     289.562us         0.04%     289.562us       3.620us            80  
+triton_per_fused__to_copy_native_dropout_backward_su...         0.00%       0.000us         0.00%       0.000us       0.000us     289.562us         0.04%     289.562us       3.620us            80  
+triton_red_fused__log_softmax__to_copy_nll_loss_forw...         0.02%     147.946us         0.03%     226.697us      22.670us     287.415us         0.04%     287.415us      28.741us            10  
+triton_red_fused__log_softmax__to_copy_nll_loss_forw...         0.00%       0.000us         0.00%       0.000us       0.000us     287.415us         0.04%     287.415us      28.741us            10  
+                         Memcpy HtoD (Pinned -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us     283.669us         0.04%     283.669us      14.183us            20  
+                            triton_poi_fused__to_copy_3         0.11%     778.296us         0.18%       1.264ms      15.796us     230.813us         0.03%     230.813us       2.885us            80  
+                            triton_poi_fused__to_copy_3         0.00%       0.000us         0.00%       0.000us       0.000us     230.813us         0.03%     230.813us       2.885us            80  
+triton_per_fused__to_copy_add_mul_pow_sqrt_sum_tanh_...         0.06%     411.321us         0.10%     675.875us      16.897us     158.653us         0.02%     158.653us       3.966us            40  
+triton_per_fused__to_copy_add_mul_pow_sqrt_sum_tanh_...         0.00%       0.000us         0.00%       0.000us       0.000us     158.653us         0.02%     158.653us       3.966us            40  
+                                    aten::_foreach_sub_         0.04%     304.123us         0.08%     545.315us      27.266us     114.077us         0.02%     114.077us       5.704us            20  
+void at::native::(anonymous namespace)::multi_tensor...         0.00%       0.000us         0.00%       0.000us       0.000us     114.077us         0.02%     114.077us       5.704us            20  
+                            triton_poi_fused__to_copy_5         0.05%     374.541us         0.09%     634.645us      15.866us     106.491us         0.02%     106.491us       2.662us            40  
+                            triton_poi_fused__to_copy_5         0.00%       0.000us         0.00%       0.000us       0.000us     106.491us         0.02%     106.491us       2.662us            40  
+                                    aten::_foreach_add_         0.05%     376.562us         0.10%     725.904us      36.295us      96.253us         0.01%      96.253us       4.813us            20  
+void at::native::(anonymous namespace)::multi_tensor...         0.00%       0.000us         0.00%       0.000us       0.000us      96.253us         0.01%      96.253us       4.813us            20  
+                               aten::linalg_vector_norm         0.04%     261.397us         0.05%     358.183us      35.818us      91.326us         0.01%      91.326us       9.133us            10  
+void at::native::reduce_kernel<512, 1, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us      91.326us         0.01%      91.326us       9.133us            10  
+                                              aten::mul         0.37%       2.623ms         0.43%       3.056ms     101.856us      82.782us         0.01%      82.782us       2.759us            30  
+                                        Memset (Device)         0.00%       0.000us         0.00%       0.000us       0.000us      81.949us         0.01%      81.949us       1.366us            60  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      80.893us         0.01%      80.893us       2.696us            30  
+                                       aten::reciprocal         0.04%     275.743us         0.07%     487.078us      24.354us      76.480us         0.01%      76.480us       3.824us            20  
+                                              aten::add         0.05%     369.122us         0.10%     686.734us      34.337us      64.894us         0.01%      64.894us       3.245us            20  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      64.894us         0.01%      64.894us       3.245us            20  
+void at::native::lpnorm_cleanup<float, (at::native::...         0.00%       0.000us         0.00%       0.000us       0.000us      58.942us         0.01%      58.942us       5.894us            10  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      54.272us         0.01%      54.272us       2.714us            20  
+                         Memcpy DtoD (Device -> Device)         0.00%       0.000us         0.00%       0.000us       0.000us      51.872us         0.01%      51.872us       2.594us            20  
+void at::native::unrolled_elementwise_kernel<at::nat...         0.00%       0.000us         0.00%       0.000us       0.000us      48.191us         0.01%      48.191us       4.819us            10  
+void at::native::unrolled_elementwise_kernel<at::nat...         0.00%       0.000us         0.00%       0.000us       0.000us      46.909us         0.01%      46.909us       4.691us            10  
+                                          aten::random_         0.03%     204.135us         0.05%     376.114us      37.611us      43.869us         0.01%      43.869us       4.387us            10  
+void at::native::(anonymous namespace)::distribution...         0.00%       0.000us         0.00%       0.000us       0.000us      43.869us         0.01%      43.869us       4.387us            10  
+                                              aten::cat         0.04%     304.309us         0.06%     418.587us      41.859us      43.743us         0.01%      43.743us       4.374us            10  
+void at::native::(anonymous namespace)::CatArrayBatc...         0.00%       0.000us         0.00%       0.000us       0.000us      43.743us         0.01%      43.743us       4.374us            10  
+                           triton_poi_fused_embedding_1         0.03%     182.213us         0.04%     276.824us      27.682us      42.910us         0.01%      42.910us       4.291us            10  
+                           triton_poi_fused_embedding_1         0.00%       0.000us         0.00%       0.000us       0.000us      42.910us         0.01%      42.910us       4.291us            10  
+void at::native::vectorized_elementwise_kernel<2, at...         0.00%       0.000us         0.00%       0.000us       0.000us      40.160us         0.01%      40.160us       4.016us            10  
+                               aten::_amp_update_scale_         0.02%     120.916us         0.03%     214.463us      21.446us      36.607us         0.01%      36.607us       3.661us            10  
+at::native::amp_update_scale_cuda_kernel(float*, int...         0.00%       0.000us         0.00%       0.000us       0.000us      36.607us         0.01%      36.607us       3.661us            10  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      36.320us         0.01%      36.320us       3.632us            10  
+                                            aten::clamp         0.02%     154.818us         0.03%     241.625us      24.162us      32.256us         0.00%      32.256us       3.226us            10  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      32.256us         0.00%      32.256us       3.226us            10  
+void at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us      28.510us         0.00%      28.510us       2.851us            10  
+      triton_poi_fused_embedding_dense_backward_view_19         0.01%      83.609us         0.02%     146.176us      14.618us      27.936us         0.00%      27.936us       2.794us            10  
+      triton_poi_fused_embedding_dense_backward_view_19         0.00%       0.000us         0.00%       0.000us       0.000us      27.936us         0.00%      27.936us       2.794us            10  
+triton_per_fused__log_softmax__to_copy_nll_loss_forw...         0.02%     115.764us         0.03%     181.779us      18.178us      25.056us         0.00%      25.056us       2.506us            10  
+triton_per_fused__log_softmax__to_copy_nll_loss_forw...         0.00%       0.000us         0.00%       0.000us       0.000us      25.056us         0.00%      25.056us       2.506us            10  
+                             triton_poi_fused_arange_15         0.01%     100.606us         0.02%     164.816us      16.482us      20.799us         0.00%      20.799us       2.080us            10  
+                             triton_poi_fused_arange_15         0.00%       0.000us         0.00%       0.000us       0.000us      20.799us         0.00%      20.799us       2.080us            10  
+                                  cudaDeviceSynchronize         8.22%      58.033ms         8.22%      58.033ms      19.344ms       0.000us         0.00%       0.000us       0.000us             3  
+                                Activity Buffer Request         0.74%       5.219ms         0.92%       6.490ms       2.163ms       0.000us         0.00%       4.166ms       1.389ms             3  
+enumerate(DataLoader)#_MultiProcessingDataLoaderIter...         0.15%       1.072ms         0.15%       1.072ms     107.175us       0.000us         0.00%       0.000us       0.000us            10  
+                                               aten::to         0.07%     505.956us        69.87%     493.121ms     704.458us       0.000us         0.00%       1.710ms       2.443us           700  
+                                         aten::_to_copy         0.06%     416.403us        69.80%     492.615ms       8.210ms       0.000us         0.00%       1.710ms      28.499us            60  
+                                    aten::empty_strided         0.10%     734.747us         0.10%     734.747us      10.496us       0.000us         0.00%       0.000us       0.000us            70  
+                                        cudaMemcpyAsync         0.09%     630.122us         0.09%     630.122us      15.753us       0.000us         0.00%       0.000us       0.000us            40  
+                                  cudaStreamSynchronize        69.40%     489.839ms        69.41%     489.901ms      24.495ms       0.000us         0.00%       1.279ms      63.966us            20  
+                    Optimizer.zero_grad#AdamW.zero_grad         0.22%       1.563ms         0.22%       1.563ms     156.289us       0.000us         0.00%       0.000us       0.000us            10  
+                               TorchDynamo Cache Lookup         0.23%       1.642ms         0.23%       1.642ms     164.198us       0.000us         0.00%       0.000us       0.000us            10  
+                             Torch-Compiled Region: 0/0         0.19%       1.310ms         7.40%      52.233ms       5.223ms       0.000us         0.00%     257.885ms      25.788ms            10  
+                                      Pregraph bytecode         0.02%     142.007us         0.02%     142.007us      14.201us       0.000us         0.00%       0.000us       0.000us            10  
+                 AOTDispatcher Runtime Wrapper Prologue         0.02%     124.923us         0.02%     124.923us      12.492us       0.000us         0.00%       0.000us       0.000us            10  
+                                       CompiledFunction         0.23%       1.648ms         7.18%      50.656ms       5.066ms       0.000us         0.00%     257.885ms      25.788ms            10  
+## Call CompiledFxGraph fvmuylerp33yffb3e7p7yk2yuh5l...         3.03%      21.402ms         6.94%      49.008ms       4.901ms       0.000us         0.00%     257.885ms      25.788ms            10  
+                                         cuLaunchKernel         1.50%      10.588ms         1.50%      10.588ms       7.154us       0.000us         0.00%       0.000us       0.000us          1480  
+                                          aten::randint         0.02%     166.450us         0.08%     554.487us      55.449us       0.000us         0.00%      43.869us       4.387us            10  
+                                          aten::resize_         0.00%      11.923us         0.00%      11.923us       1.192us       0.000us         0.00%       0.000us       0.000us            10  
+                               cudaStreamGetCaptureInfo         0.01%      63.465us         0.01%      63.465us       0.635us       0.000us         0.00%       0.000us       0.000us           100  
+                                       cudaLaunchKernel         1.52%      10.701ms         1.52%      10.701ms       9.387us       0.000us         0.00%       0.000us       0.000us          1140  
+          aten::_scaled_dot_product_efficient_attention         0.12%     829.954us         0.54%       3.841ms      96.013us       0.000us         0.00%      25.277ms     631.937us            40  
+                                        aten::transpose         0.11%     755.807us         0.17%       1.231ms       2.565us       0.000us         0.00%       0.000us       0.000us           480  
+                                       aten::as_strided         0.12%     817.585us         0.12%     817.585us       0.771us       0.000us         0.00%       0.000us       0.000us          1060  
+                                    aten::scalar_tensor         0.04%     308.706us         0.04%     308.706us       3.859us       0.000us         0.00%       0.000us       0.000us            80  
+                                            aten::empty         0.29%       2.032ms         0.29%       2.032ms       6.772us       0.000us         0.00%       0.000us       0.000us           300  
+          cudaOccupancyMaxActiveBlocksPerMultiprocessor         0.04%     281.770us         0.04%     281.770us       2.013us       0.000us         0.00%       0.000us       0.000us           140  
+                                        aten::ones_like         0.01%      40.843us         0.05%     345.693us      34.569us       0.000us         0.00%      22.366us       2.237us            10  
+                                       aten::empty_like         0.00%      22.670us         0.01%     105.010us      10.501us       0.000us         0.00%       0.000us       0.000us            10  
+      autograd::engine::evaluate_function: MulBackward0         0.02%     138.998us         0.36%       2.564ms     256.416us       0.000us         0.00%      25.792us       2.579us            10  
+                                           MulBackward0         0.01%      67.559us         0.34%       2.425ms     242.517us       0.000us         0.00%      25.792us       2.579us            10  
+autograd::engine::evaluate_function: CompiledFunctio...         0.08%     571.254us        10.22%      72.146ms       7.215ms       0.000us         0.00%     420.632ms      42.063ms            10  
+                               CompiledFunctionBackward         0.20%       1.442ms        10.14%      71.575ms       7.157ms       0.000us         0.00%     420.632ms      42.063ms            10  
+## Call CompiledFxGraph fojqjxckwmzr34ljd3ay7mevgn6b...         4.21%      29.710ms         9.94%      70.133ms       7.013ms       0.000us         0.00%     420.632ms      42.063ms            10  
+                                        cudaMemsetAsync         0.07%     477.372us         0.07%     477.372us       7.956us       0.000us         0.00%       0.000us       0.000us            60  
+                                    cudaLaunchKernelExC         0.17%       1.204ms         0.17%       1.204ms       6.022us       0.000us         0.00%       0.000us       0.000us           200  
+aten::_scaled_dot_product_efficient_attention_backwa...         0.13%     921.293us         0.79%       5.574ms     139.342us       0.000us         0.00%      68.669ms       1.717ms            40  
+                                            aten::zero_         0.03%     180.349us         0.20%       1.391ms      27.818us       0.000us         0.00%       3.012ms      60.239us            50  
+                                  cudaFuncGetAttributes         0.03%     204.262us         0.03%     204.262us       5.107us       0.000us         0.00%       0.000us       0.000us            40  
+autograd::engine::evaluate_function: torch::autograd...         0.32%       2.241ms         0.63%       4.440ms       7.790us       0.000us         0.00%       0.000us       0.000us           570  
+                        torch::autograd::AccumulateGrad         0.19%       1.347ms         0.31%       2.200ms       3.859us       0.000us         0.00%       0.000us       0.000us           570  
+                                           aten::detach         0.08%     533.103us         0.13%     900.349us       1.552us       0.000us         0.00%       0.000us       0.000us           580  
+                                                 detach         0.05%     367.246us         0.05%     367.246us       0.633us       0.000us         0.00%       0.000us       0.000us           580  
+                                             aten::full         0.01%      41.123us         0.04%     255.715us      25.571us       0.000us         0.00%      25.535us       2.554us            10  
+                                            aten::zeros         0.01%      59.666us         0.08%     552.104us      55.210us       0.000us         0.00%      32.992us       3.299us            10  
+                                            aten::stack         0.07%     474.319us         0.25%       1.798ms     179.830us       0.000us         0.00%      43.743us       4.374us            10  
+                                        aten::unsqueeze         0.08%     569.709us         0.13%     905.396us       1.588us       0.000us         0.00%       0.000us       0.000us           570  
+                              Optimizer.step#AdamW.step         0.63%       4.446ms         0.92%       6.462ms     646.229us       0.000us         0.00%      15.066ms       1.507ms            10  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 705.790ms
+Self CUDA time total: 703.740ms
+

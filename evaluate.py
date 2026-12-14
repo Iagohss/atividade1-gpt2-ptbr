@@ -1,0 +1,49 @@
+"""Avalia um checkpoint final num arquivo de texto: loss, perplexidade e bits por byte (BPB).
+
+Uso: python evaluate.py --ckpt <final.pt> --arquivo <txt> --tokenizer <tokenizer.json>
+
+O texto passa pela mesma pré-tokenização do treino (documentos separados por <|endoftext|>) e é
+avaliado em janelas sem sobreposição do tamanho do contexto, em fp32, pela mesma função da validação.
+"""
+import argparse
+import sys
+
+import torch
+
+from gptbr.dados import GPTDatasetTokens, TokenizadorUFCG, criar_loader_val, sha256_arquivo, tokenizar_documentos
+from gptbr.metricas import avaliar, tabela_bytes_por_token
+from gptbr.modelo import construir_modelo
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Calcula loss, perplexidade e BPB de um checkpoint final.")
+    parser.add_argument("--ckpt", required=True, help="final.pt gravado pelo train.py")
+    parser.add_argument("--arquivo", required=True, help="texto a avaliar, no formato do val.txt")
+    parser.add_argument("--tokenizer", required=True, help="tokenizer.json usado no treino")
+    args = parser.parse_args(argv)
+
+    final = torch.load(args.ckpt, map_location="cpu", weights_only=True)
+    tokenizador = TokenizadorUFCG(args.tokenizer)
+    if tokenizador.sha256 != final["sha256_tokenizador"]:
+        sys.exit("O tokenizer.json não é o do treino: o SHA-256 difere do salvo no checkpoint.")
+    cfg = final["config"]
+    dispositivo = "cuda" if torch.cuda.is_available() else "cpu"
+    model = construir_modelo(cfg).to(dispositivo)
+    model.load_state_dict(final["modelo"])
+
+    with open(args.arquivo, encoding="utf-8") as f:
+        ids = tokenizar_documentos(f.read(), tokenizador)
+    contexto = cfg["modelo"]["context_length"]
+    loader = criar_loader_val(GPTDatasetTokens(ids, contexto, contexto), cfg["treino"]["batch_size"])
+    r = avaliar(model, loader, tabela_bytes_por_token(tokenizador))  # fora de autocast: fp32
+    print(f"checkpoint: {args.ckpt}")
+    print(f"sha256: {sha256_arquivo(args.ckpt)}")
+    print(f"tokens avaliados: {r['tokens']}")
+    print(f"bytes avaliados: {r['bytes']}")
+    print(f"loss: {r['loss']!r}")
+    print(f"perplexidade: {r['ppl']!r}")
+    print(f"bpb: {r['bpb']!r}")
+
+
+if __name__ == "__main__":
+    main()

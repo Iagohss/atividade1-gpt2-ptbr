@@ -1,0 +1,7 @@
+checkpoint: /content/drive/MyDrive/Atividade1_checkpoints/runs/peak_3.2e-3/final.pt
+sha256: 467cdbae72fff5ad844be17874b4a88025b2350064cc3e54e94e7c4c205e067e
+tokens avaliados: 1575936
+bytes avaliados: 7882503
+loss: 4.1811257046952965
+perplexidade: 65.43947729359625
+bpb: 1.2059858034702

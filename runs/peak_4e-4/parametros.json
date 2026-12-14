@@ -1,0 +1,14 @@
+{
+  "totais": 11414016,
+  "ativos_por_token": 11414016,
+  "sem_embeddings": 7252480,
+  "sem_embeddings_e_cabeca": 3156480,
+  "com_decay": {
+    "tensores": 27,
+    "parametros": 11403264
+  },
+  "sem_decay": {
+    "tensores": 30,
+    "parametros": 10752
+  }
+}
