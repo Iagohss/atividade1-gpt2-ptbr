@@ -14,9 +14,10 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def impressao_digital():
     """SHA-256 do código que produz os números: os scripts da raiz e gptbr/*.py (configs e notebook ficam fora).
 
-    É o mesmo valor de: cd <raiz> && LC_ALL=C sha256sum benchmark.py comparar.py evaluate.py gptbr/*.py train.py | sha256sum
+    É o mesmo valor de:
+    cd <raiz> && LC_ALL=C sha256sum analisar_moe.py benchmark.py comparar.py evaluate.py gptbr/*.py train.py | sha256sum
     """
-    nomes = sorted(["benchmark.py", "comparar.py", "evaluate.py", "train.py"]
+    nomes = sorted(["analisar_moe.py", "benchmark.py", "comparar.py", "evaluate.py", "train.py"]
                    + [f"gptbr/{n}" for n in os.listdir(os.path.join(RAIZ, "gptbr")) if n.endswith(".py")])
     linhas = "".join(f"{sha256_arquivo(os.path.join(RAIZ, nome))}  {nome}\n" for nome in nomes)  # a saída do sha256sum
     return hashlib.sha256(linhas.encode()).hexdigest()

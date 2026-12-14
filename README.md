@@ -8,8 +8,9 @@ Estado: **Etapa 1** (treino 1, vanilla com treino otimizado) feita em 2026-12-14
 seção 9. Há o vanilla com as
 quatro otimizações exigidas (AMP fp16 com GradScaler, SDPA, AdamW fused e `torch.compile`) ligadas pela config,
 o `benchmark.py` (tokens/s e memória de pico antes e depois), a varredura de `peak_lr`, o `comparar.py`, o
-treino com retomada, o `evaluate.py`, os testes e o roteiro do Colab/Kaggle. Ficam para as próximas etapas os
-dois MoE (treinos 2 e 3) e a modificação do treino 4.
+treino com retomada, o `evaluate.py`, os testes e o roteiro do Colab/Kaggle. **Etapa 2** (treinos 2 e 3, Mixture of
+Experts): implementada e testada em CPU em 2026-12-14, com as hipóteses pré-registradas em `hipoteses/etapa2.md`;
+os treinos na GPU e os resultados vêm na Fase B (seção 10). Fica para a próxima etapa a modificação do treino 4.
 
 ## 1. Ambiente e corpus
 
@@ -25,8 +26,9 @@ pip install -r requirements.txt
 
 Os comandos abaixo supõem a venv ativada (`source ../.venv-atividade1/bin/activate`).
 
-Versões testadas localmente: Python 3.14.4, torch 2.15.0+cpu, tokenizers 0.23.3, numpy 2.5.5 e pytest 9.2.0.
-O `requirements.txt` não traz o torch nem fixa o numpy, porque o Colab e o Kaggle já vêm com os seus.
+Versões testadas localmente: Python 3.14.4, torch 2.15.0+cpu, tokenizers 0.23.3, numpy 2.5.5, pytest 9.2.0,
+pandas 3.1.2 e pyarrow 26.0.1 (o `analisar_moe.py` lê o `val.parquet`). O `requirements.txt` não traz o torch nem
+fixa versões dos pacotes que o Colab e o Kaggle já trazem.
 
 **Corpus.** Fica fora do repositório. Localmente, em `../corpus/corpus_ufcg_introducoes_alunos/`, com
 `train.txt`, `val.txt` e `tokenizer_16k/`. No Colab, o notebook baixa o zip do professor e o extrai em
@@ -56,21 +58,43 @@ Todos os comandos rodam da raiz do repositório. `<corpus>` é a pasta do corpus
 | Benchmark das otimizações (GPU) | `python benchmark.py --config configs/vanilla.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/benchmark --perfil` |
 | Treino 1: varredura de `peak_lr`, um treino por valor (`4e-4`, `8e-4`, `1.6e-3`, `3.2e-3` e, do adendo 1, `6.4e-3` e `1.28e-2`) | `python train.py --config configs/varredura_lr/peak_<valor>.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/peak_<valor> --resume` |
 | Treino 1: vanilla (config final) | `python train.py --config configs/vanilla.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/vanilla --resume` |
+| Teste de retomada com MoE (CPU, igualdade exata, também do `moe.csv`) | `python tests/retomada.py --config configs/teste_cpu_moe.toml --corpus <corpus> --cache-dir cache` |
+| Treino 2: MoE com os mesmos parâmetros ativos | `python train.py --config configs/moe_ativos.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/moe_ativos --resume` |
+| Treino 3: MoE com os mesmos parâmetros totais | `python train.py --config configs/moe_totais.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/moe_totais --resume` |
+| Ablação: treino 3 sem a loss de balanceamento | `python train.py --config configs/moe_totais_sem_aux.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/moe_totais_sem_aux --resume` |
+| LR de reserva (só se o treino 2 ou o 3 divergir; seção 10) | `python train.py --config configs/moe_<ativos\|totais>_lr<3.2e-3\|1.6e-3>.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/moe_<ativos\|totais>_lr<valor> --resume` |
+| Vanilla da mesma sessão dos MoE (só tokens/s, memória e tempo) | `python train.py --config configs/vanilla.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/vanilla_etapa2 --resume` |
 | BPB de um checkpoint | `python evaluate.py --ckpt <saída>/runs/vanilla/final.pt --arquivo <corpus>/val.txt --tokenizer <corpus>/tokenizer_16k/tokenizer.json` |
+| Dump do roteamento de um MoE na validação | `python analisar_moe.py dump --ckpt <saída>/runs/<nome>/final.pt --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/<nome>` |
+| Utilização e especialização dos especialistas | `python analisar_moe.py analisar --run runs/<nome> --data-dir <corpus> --cache-dir cache` |
 | Curvas e tabela de várias execuções | `python comparar.py runs/peak_4e-4 runs/peak_8e-4 runs/peak_1.6e-3 runs/peak_3.2e-3 runs/peak_6.4e-3 runs/peak_1.28e-2 --saida runs/varredura_lr/curvas` |
-| Impressão digital do código | `LC_ALL=C sha256sum benchmark.py comparar.py evaluate.py gptbr/*.py train.py \| sha256sum` |
+| Curvas e tabela dos MoE contra o vanilla | `python comparar.py runs/vanilla runs/moe_ativos runs/moe_totais runs/moe_totais_sem_aux --saida runs/etapa2/curvas` |
+| Impressão digital do código | `LC_ALL=C sha256sum analisar_moe.py benchmark.py comparar.py evaluate.py gptbr/*.py train.py \| sha256sum` |
 
 Com `--resume`, o mesmo comando inicia o treino (se não há checkpoint) ou o retoma do checkpoint mais
 recente. Sem `--resume`, uma saída que já tem `log.csv` ou checkpoint faz o treino abortar sem tocar em
 nada. O `train.py` grava em `<saída>/runs/<nome>/`:
 
 - `log.csv`: uma linha a cada `log_every` passos, nos 10 pontos de validação e no último passo (passo,
-  tokens, lr, train_loss, val_loss, val_ppl, val_bpb, grad_norm, escala_amp, tokens_s, mem_pico_GiB, tempo_s);
-- `ambiente.jsonl`: uma linha por sessão (passo inicial, checkpoint usado, versões de Python, torch, CUDA,
-  Triton e tokenizers, GPU, threads, data e a impressão digital do código, que o `train.py` também imprime);
-- `parametros.json`: parâmetros totais e ativos, com e sem embeddings, e a divisão com e sem weight decay;
+  tokens, lr, train_loss, val_loss, val_ppl, val_bpb, grad_norm, escala_amp, tokens_s, mem_pico_GiB, tempo_s); nos
+  MoE, a `train_loss` e a `val_loss` são só a cross-entropy, sem a loss auxiliar, para comparar com o vanilla;
+- `moe.csv` (só nos MoE): uma linha por linha do `log.csv`, com `passo`, `tokens`, a `aux` média do intervalo (por
+  camada; 1 com carga e roteador balanceados) e, por camada `c<l>`, a carga da 1ª escolha de cada especialista no
+  intervalo (`f<i>`), a entropia normalizada da carga, o CV, a razão máx/média e o número de especialistas com
+  f_i < 0,01 (`abaixo`); nas linhas dos pontos de validação, as mesmas estatísticas no val (`val_c<l>_...`), as
+  contagens das k escolhas (`carga<i>`), a entropia média do roteador por token e o peso médio da 1ª escolha. O
+  texto do `moe.csv` vai no checkpoint e é regravado na retomada, como o do `log.csv`;
+- `ambiente.jsonl`: uma linha por sessão (passo inicial, checkpoint usado, SHA-256 da permutação dos lotes,
+  versões de Python, torch, CUDA, Triton e tokenizers, GPU, threads, data e a impressão digital do código, que o
+  `train.py` também imprime);
+- `parametros.json`: parâmetros totais e ativos por token, com e sem embeddings, só do FFN (`ffn_totais`,
+  `ffn_ativos`; no MoE, com o roteador), os FLOPs por token do forward teóricos e executados
+  (`flops_por_token_teoricos`, `flops_por_token_executados`; seção 10) e a divisão com e sem weight decay;
 - `ckpt/ckpt_<passo>.pt`: os 2 checkpoints de retomada mais recentes;
 - `final.pt`, `final.sha256` e `amostras.txt`: pesos finais, hash e amostras gulosas dos 3 prompts fixos.
+
+Uma `train_loss` não finita encerra o treino: a linha dela fica no `log.csv` (e no `moe.csv`), e nenhum checkpoint é
+gravado depois dela.
 
 O `evaluate.py` imprime loss, perplexidade, BPB, os tokens e bytes avaliados e o SHA-256 do checkpoint, e
 aborta se o `tokenizer.json` não for o do treino. Ele constrói o modelo pela config salva no checkpoint, com
@@ -78,15 +102,30 @@ a atenção do livro ou a SDPA.
 
 O `benchmark.py` grava em `<saída>/runs/benchmark/`: `benchmark.csv` (uma linha por configuração, sobrescrito a
 cada execução), `perfil_<config>.txt` (com `--perfil`) e `backends_sdpa.txt` (seção 8). O `comparar.py` lê o
-`log.csv` de cada pasta, grava `<prefixo>.png` (loss de treino e de validação, LR e norma do gradiente contra
-os tokens) e imprime uma tabela em markdown com a val_loss, a perplexidade e o BPB finais, a menor val_loss, a
-mediana dos tokens/s (a 1ª linha de cada sessão inclui a compilação), a memória de pico e o `tempo_s`.
+`log.csv` e o `parametros.json` de cada pasta, grava `<prefixo>.png` (loss de treino e de validação, LR e norma do
+gradiente contra os tokens) e imprime uma tabela em markdown com a val_loss, a perplexidade e o BPB finais, a menor
+val_loss, a mediana dos tokens/s (a 1ª linha de cada sessão inclui a compilação), duas memórias de pico, o
+`tempo_s`, os parâmetros totais, ativos e só do FFN e os FLOPs por token teóricos e executados. O pico do treino é
+o `mem_pico_GiB` da última linha antes do 1º ponto de validação (passo 160; 1,466 GiB no vanilla); o pico da
+execução é o máximo da coluna (2,174 GiB no vanilla, por causa da validação em fp32). Uma pasta sem
+`parametros.json`, ou com o formato da Etapa 1 (`runs/vanilla/`, `runs/peak_*/`, sem as contagens do FFN e os
+FLOPs), sai com "—" no que falta.
+
+O `analisar_moe.py dump` grava em `<saída>/runs/<nome>/roteamento_val.npz` o top-k de cada camada (uint8) e o peso
+da 1ª escolha (fp16) de cada posição de entrada da validação, com o modelo final em fp32 e as janelas e o lote do
+`train.py`. O `analisar_moe.py analisar` grava em `runs/<nome>/analise/` as tabelas (`analise.md`), a figura da
+utilização ao longo do treino (`utilizacao.png`) e os números (`analise.json`), pelos critérios pré-registrados em
+`hipoteses/etapa2.md` (seção 10).
 
 ## 3. Checkpoints finais
 
 | Experimento | Arquivo | SHA-256 | BPB de validação | BPB de teste |
 |---|---|---|---|---|
 | Treino 1: vanilla otimizado | `runs/vanilla/final.pt` | `e0161334c4cfee5f1559cae2bbbd8a0cbe67faa239a49ef18b66eaf8d3a92d27` | 1,1871 | a liberar |
+| Treino 2: MoE, mesmos parâmetros ativos | `runs/moe_ativos/final.pt` | (Fase B da Etapa 2) | (Fase B) | a liberar |
+| Treino 3: MoE, mesmos parâmetros totais | `runs/moe_totais/final.pt` | (Fase B da Etapa 2) | (Fase B) | a liberar |
+| Ablação: treino 3 sem a loss de balanceamento | `runs/moe_totais_sem_aux/final.pt` | (Fase B da Etapa 2) | (Fase B) | — |
+| LR de reserva (só se o treino 2 ou o 3 divergir) | `runs/moe_<ativos\|totais>_lr<valor>/final.pt` | (Fase B, se houver) | (Fase B) | — |
 
 Treino 1: gerado por `configs/varredura_lr/peak_6.4e-3.toml` em `runs/peak_6.4e-3/`, de conteúdo idêntico ao da
 `configs/vanilla.toml`. O BPB de validação é a linha `bpb` de `runs/vanilla/evaluate_val.txt`. O BPB de teste sai
@@ -132,8 +171,9 @@ quando o conjunto de teste for liberado; ele não tem o viés da escolha do `pea
   caso (a suposição errada "may lead to silent incorrectness"). O dropout compilado sorteia as máscaras de
   outro jeito: com e sem compile, as trajetórias não são iguais bit a bit.
 - **Impressão digital do código** (`gptbr/ambiente.py:impressao_digital`): SHA-256 dos SHA-256 de
-  `benchmark.py`, `comparar.py`, `evaluate.py`, `gptbr/*.py` e `train.py` (configs e notebook ficam fora),
-  gravado no `ambiente.jsonl` de cada sessão e no `benchmark.csv`.
+  `analisar_moe.py`, `benchmark.py`, `comparar.py`, `evaluate.py`, `gptbr/*.py` e `train.py` (configs e notebook
+  ficam fora), gravado no `ambiente.jsonl` de cada sessão e no `benchmark.csv`. O `analisar_moe.py` entrou na
+  Etapa 2.
 - **Validação** na val inteira, ponderada por token (soma ÷ tokens), em fp32, nos 10 pontos
   `k·total//10`. O livro avalia a cada `eval_freq` passos, com `eval_iter` lotes e média das médias.
 - **train_loss do log**: média das losses dos passos de treino desde a linha anterior (modo train, com
@@ -151,6 +191,46 @@ quando o conjunto de teste for liberado; ele não tem o viés da escolha do `pea
   decididos: `log_every = 10`, `ckpt_every = 500` e log em CSV (o enunciado aceita CSV).
 - **`peak_lr = 6.4e-3`** (`configs/vanilla.toml`), escolhido pela varredura da seção 8 (decisão do usuário em
   2026-12-14). Vale para os 4 treinos. O treino de referência do professor usava 4e-4 constante.
+
+**Desvios da Etapa 2 (MoE)**, em relação ao Switch Transformer, ao GShard, ao ST-MoE, ao Mixtral e ao Qwen3 e ao
+código do livro (`ch04/07_moe`, `qwen3.py`); a camada é `gptbr/modelo.py:MoEFeedForward`:
+- **Especialistas GELU com bias**, iguais ao `FeedForward` do livro (Linear, GELU do livro, Linear) com outra dimensão
+  oculta, em vez dos especialistas SwiGLU sem bias do código do livro e do Qwen3: assim o MoE muda só o roteamento.
+- **Despacho denso** (decisão do usuário em 2026-12-14): os E = 8 especialistas calculam todos os T tokens, e a saída
+  junta só as k = 2 saídas escolhidas por `gather`, sem multiplicar as outras por zero (0 × inf = NaN). Formas
+  estáticas: o `torch.compile` pega a função inteira. Os artigos e o código do livro despacham só os tokens de cada
+  especialista. O treino 3 executa os FLOPs do vanilla; o treino 2 executa 1,81× (28.131.328 contra 15.532.032 FLOPs
+  de forward por token), com os mesmos parâmetros ativos: "mesmo custo por token" vale no custo teórico, e não no
+  executado.
+- **f da loss auxiliar pela 1ª escolha** (decisão do usuário em 2026-12-14): aux = E · Σ_i f_i · P_i por camada, com
+  f_i = (tokens cuja 1ª escolha é i)/T, sem gradiente, e P_i = média da softmax completa do roteador. É o c_e do
+  GShard (Alg. 1) e o f do Switch (Eq. 5) com k = 1; não é desvio. A HF (Mixtral, Qwen3) conta as k escolhas, com
+  Σf = k e as camadas juntas.
+- **Sem router z-loss** (decisão do usuário em 2026-12-14): fiel ao enunciado e ao Switch; o ST-MoE usa
+  c_z = 1e-3.
+- **Sem capacidade (dropless)**: nenhum token é descartado; o Switch e o GShard limitam os tokens por especialista
+  (capacidade do Switch, Eq. 3: 16.384/8 × 1,25 = 2.560) e descartam o excesso.
+- **Top-2 com os pesos renormalizados** (GShard, Mixtral, Qwen3 com `norm_topk_prob`), em vez do top-1 do Switch, que
+  usa a probabilidade p_i(x) sem renormalizar.
+- **Sem o roteamento aleatório do 2º especialista do GShard** (Alg. 1, linhas 17 e 19: lá, o 2º recebe o token só com
+  probabilidade 2 · g2): aqui os 2 escolhidos sempre recebem o token, como no Mixtral e no Qwen3.
+- **Sem ruído (jitter) no roteador**: o forward do MoE não consome o RNG. As máscaras de dropout seguem a mesma
+  sequência do vanilla só quando valem quatro condições: o mesmo estado inicial do RNG (o `fork_rng` da troca), o
+  mesmo modo de execução (eager com eager, compile com compile), nenhuma operação aleatória no MoE e os mesmos dropouts
+  na mesma ordem. Isso foi conferido em CPU, em fp32 (`tests/test_moe.py`), mas não na T4. Sob AMP há mais uma
+  diferença: a saída do MoE sai em fp32 (os pesos do roteador, em fp32, vezes as saídas fp16 dos especialistas), e a do
+  `FeedForward` do vanilla, em fp16. O dropout que vem depois do FFN depende da dtype da entrada (o compilado compara
+  o sorteio com p arredondado para fp16 quando a entrada é fp16), então, na T4, as máscaras desse dropout podem
+  diferir das do vanilla mesmo com as quatro condições.
+- **Inicialização padrão do `nn.Linear`** no roteador e nos especialistas; o Switch (§2.4) reduz a escala da
+  inicialização em 10×.
+- **Weight decay no peso do roteador**, pela regra de dimensão ≥ 2 (seção 4, acima); nenhum bias decai.
+- **aux somada nas 4 camadas**, com α = 0,01 por camada (o valor do Switch): loss = ce + α · Σ_camadas aux.
+- **Troca do `ff` com `fork_rng`**: o `construir_modelo` constrói o `GPTModel` do livro e troca o `FeedForward` de
+  cada bloco dentro de um só `torch.random.fork_rng`. Embeddings, atenção e cabeça começam com os pesos do vanilla
+  da mesma seed, cada camada MoE sorteia pesos próprios, e o RNG termina no mesmo estado do vanilla.
+- O **roteador em fp32**, com o autocast desligado, é fiel ao Switch ("selective precision") e só desvia do código
+  do livro, que calcula o roteador na precisão do resto.
 
 ## 5. Origem e licença do código copiado
 
@@ -317,3 +397,44 @@ vanilla e vale para os 4 treinos.
 
 **Treino 4.** Uma modificação do treino 4 fora de RoPE, GQA e RMSNorm + SwiGLU precisa da aprovação do professor
 até este checkpoint.
+
+## 10. Etapa 2: Mixture of Experts (treinos 2 e 3)
+
+**Pergunta da trilha** (enunciado, p. 3): o que um MoE ganha sobre o modelo denso, na mesma escala e com o mesmo
+orçamento? O FFN de cada bloco vira uma camada MoE com E = 8 especialistas, roteamento top-2 e a loss auxiliar de
+balanceamento estilo Switch Transformer (seção 4, "Desvios da Etapa 2"). Os MoE usam o pipeline, o cronograma
+(`peak_lr = 6.4e-3`), a seed, os lotes e a plataforma do Treino 1: as configs `moe_ativos.toml`, `moe_totais.toml` e
+`moe_totais_sem_aux.toml` são a `vanilla.toml` mais a tabela `[modelo.moe]`, e as de reserva mudam também o
+`peak_lr` (um teste confere).
+
+| Execução | Config | Dimensão oculta de cada especialista | Parâmetros totais | Ativos por token | FFN totais / ativos | FLOPs/token teóricos / executados |
+|---|---|---|---|---|---|---|
+| Treino 1 (vanilla) | `vanilla.toml` | 1.024 (FFN denso) | 11.414.016 | 11.414.016 | 2.102.272 / 2.102.272 | 15.532.032 / 15.532.032 |
+| Treino 2: mesmos ativos | `moe_ativos.toml` | 512 | 17.733.120 | 11.423.232 | 8.421.376 / 2.111.488 | 15.548.416 / 28.131.328 |
+| Treino 3: mesmos totais | `moe_totais.toml` | 128 | 11.429.376 | 9.847.296 | 2.117.632 / 535.552 | 12.402.688 / 15.548.416 |
+| Ablação: treino 3 sem a loss auxiliar | `moe_totais_sem_aux.toml` | 128 | 11.429.376 | 9.847.296 | 2.117.632 / 535.552 | 12.402.688 / 15.548.416 |
+
+Os números são do `contar_parametros` (`gptbr/modelo.py`), conferidos por `tests/test_moe.py`. Ativos por token =
+totais − (E − k) especialistas por camada. FLOPs de forward por token, na convenção da seção 12.3 do relatório da
+Etapa 1: 2 × (pesos das matmuls, sem `tok_emb` e `pos_emb`, com a cabeça) + 4 × n_layers × n_ctx × d; os teóricos
+contam só os k especialistas escolhidos, e os executados, os E do despacho denso. Sobre o vanilla, os ativos do
+treino 2 têm +2.304 por camada (o roteador, 2.048, e o bias de saída do 2º especialista, 256), e os totais do treino 3,
++3.840 por camada (o roteador, 2.048, e 7 biases de saída a mais, 1.792). Nos FLOPs os biases não contam: o excesso é
+só o do roteador, +16.384 por token (2 × 2.048 × 4 camadas), nos FLOPs teóricos do treino 2 e nos executados do
+treino 3.
+
+**Decisões do usuário (2026-12-14)**, gravadas antes da rodada em `hipoteses/etapa2.md`: despacho denso; f pela 1ª
+escolha; sem z-loss; com a ablação sem a loss auxiliar; o vanilla rodado de novo na mesma sessão
+(`runs/vanilla_etapa2/`), só para tokens/s, memória e tempo; se o treino 2 ou o 3 divergir, LR de reserva de 3.2e-3
+e depois 1.6e-3 (configs `_lr3.2e-3` e `_lr1.6e-3`), como desvio declarado, com o vanilla do mesmo LR
+(`runs/peak_<valor>/`) como controle; os critérios de colapso, de empate e de especialização; a análise por área com
+os 11 centros, o agrupamento dos centros homogêneos e macroáreas por curso (`configs/macroareas_curso.csv`); e os
+`roteamento_val.npz` versionados.
+
+**Análise** (`analisar_moe.py`): a utilização dos especialistas ao longo do treino (do `moe.csv`) com o veredito
+de colapso; a especialização por tipo de token (citação "(AUTOR, ano)", número, pontuação, palavra funcional e
+outros, pelos offsets do tokenizador), com o lift de cada categoria e os tokens de maior lift por especialista; e a
+especialização por área, com P(e|c)/P(e), a informação mútua normalizada e o controle pela identidade do token,
+P_esperado(e|c) = Σ_tok P(tok|c) · P(e|tok), que separa o efeito de área do efeito de vocabulário.
+
+Resultados: na Fase B da Etapa 2.

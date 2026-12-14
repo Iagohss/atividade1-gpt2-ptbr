@@ -1,0 +1,31 @@
+seed = 123
+
+[modelo]            # config base do enunciado (p. 1); as chaves do GPT_CONFIG do livro, mais a atenção
+vocab_size = 16000
+context_length = 256
+emb_dim = 256
+n_heads = 4
+n_layers = 4
+drop_rate = 0.1
+qkv_bias = false
+atencao = "sdpa"    # "livro" (MultiHeadAttention do cap. 3) ou "sdpa" (scaled_dot_product_attention)
+
+[modelo.moe]        # treino 3: mesmos parâmetros totais que o vanilla
+n_especialistas = 8 # E
+top_k = 2           # k: cada token vai para os 2 especialistas de maior probabilidade
+hidden_especialista = 128 # cada especialista é o FeedForward do livro com esta dimensão oculta
+alpha_aux = 0.01    # peso da loss auxiliar de cada camada (Switch Transformer)
+
+[treino]
+batch_size = 64
+peak_lr = 3.2e-3    # LR de reserva (regra de divergência da Etapa 2, decidida em 2026-12-14)
+initial_lr = 3e-5   # padrão de appendix_d.py:25
+min_lr = 1e-6       # padrão de appendix_d.py:25
+warmup_frac = 0.05  # 83 dos 1.675 passos
+weight_decay = 0.1
+max_norm = 1.0
+amp = true          # autocast fp16 + GradScaler (a T4 não tem bf16 nativo)
+adamw_fused = true
+compile = true      # torch.compile da função de perda (forward + cross-entropy)
+log_every = 10
+ckpt_every = 500

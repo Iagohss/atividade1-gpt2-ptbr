@@ -1,0 +1,37 @@
+# Só para os testes em CPU (pytest e tests/retomada.py) com MoE: a teste_cpu.toml mais uma tabela
+# [modelo.moe] minúscula. Exercita o código, não é experimento.
+seed = 123
+
+[modelo]            # modelo minúsculo com o vocabulário do tokenizador de referência
+vocab_size = 16000
+context_length = 32
+emb_dim = 32
+n_heads = 2
+n_layers = 2
+drop_rate = 0.1     # dropout ligado: a retomada só é exata se o RNG for restaurado
+qkv_bias = false
+atencao = "sdpa"
+
+[modelo.moe]        # minúscula: 4 especialistas de dimensão oculta 16
+n_especialistas = 4
+top_k = 2
+hidden_especialista = 16
+alpha_aux = 0.01
+
+[treino]            # mesmos valores da vanilla.toml, menos batch, peak_lr, warmup, log, checkpoint e compile
+batch_size = 8
+peak_lr = 4e-4      # o valor de antes da varredura; o tests/test_checkpoint.py troca este texto
+initial_lr = 3e-5
+min_lr = 1e-6
+# 0.2, e não o 0.05 da vanilla.toml: o tests/retomada.py exige a 1ª queda (passo ckpt_every + 2 = 6) dentro
+# do warmup, e com 0.05 os 85 passos deste teste teriam só 4 passos de warmup
+warmup_frac = 0.2
+weight_decay = 0.1
+max_norm = 1.0
+amp = true          # autocast fp16 + GradScaler também em CPU, para exercitar o mesmo código
+adamw_fused = true
+# Sem compile: em CPU com mais de uma thread, o backward compilado do embedding soma com atomic_add num laço
+# OpenMP, e o treino deixa de ser reprodutível bit a bit, que é o que o tests/retomada.py exige
+compile = false
+log_every = 1
+ckpt_every = 4

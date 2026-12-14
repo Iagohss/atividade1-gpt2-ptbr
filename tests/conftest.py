@@ -10,6 +10,7 @@ import tomllib
 # Os testes rodam em CPU também no Colab: esconde a GPU antes de o torch inicializar o CUDA
 os.environ["CUDA_VISIBLE_DEVICES"] = ""
 
+import pandas as pd
 import pytest
 
 import train
@@ -17,6 +18,7 @@ from gptbr.dados import SEP, TokenizadorUFCG, tokenizar_documentos
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_CPU = os.path.join(RAIZ, "configs", "teste_cpu.toml")
+CONFIG_CPU_MOE = os.path.join(RAIZ, "configs", "teste_cpu_moe.toml")
 
 
 @pytest.fixture(scope="session")
@@ -28,6 +30,11 @@ def cfg_base():
 @pytest.fixture(scope="session")
 def config_cpu():
     return CONFIG_CPU
+
+
+@pytest.fixture(scope="session")
+def config_cpu_moe():
+    return CONFIG_CPU_MOE
 
 
 @pytest.fixture(scope="session")
@@ -62,7 +69,8 @@ def ids_val(texto_val, tokenizador):
 
 @pytest.fixture(scope="session")
 def corpus_mini(tmp_path_factory, corpus_dir, caminho_tokenizador):
-    """Os 3 primeiros documentos do treino e os 2 primeiros da validação, no formato original."""
+    """Os 3 primeiros documentos do treino e os 2 primeiros da validação, no formato original, e o val.parquet
+    dos mesmos 2 documentos (para o analisar_moe.py)."""
     destino = tmp_path_factory.mktemp("corpus_mini")
     os.makedirs(destino / "tokenizer_16k")
     shutil.copy(caminho_tokenizador, destino / "tokenizer_16k")
@@ -70,6 +78,7 @@ def corpus_mini(tmp_path_factory, corpus_dir, caminho_tokenizador):
         with open(os.path.join(corpus_dir, f"{nome}.txt"), encoding="utf-8") as f:
             docs = [d for d in f.read().split(SEP) if d.strip()][:n_docs]
         (destino / f"{nome}.txt").write_text("".join(d + SEP for d in docs), encoding="utf-8")
+    pd.read_parquet(os.path.join(corpus_dir, "val.parquet")).iloc[:2].to_parquet(destino / "val.parquet")
     return destino
 
 
@@ -94,4 +103,12 @@ def treino_interrompido(tmp_path_factory, treinar):
 def treino_completo(tmp_path_factory, treinar):
     saida = tmp_path_factory.mktemp("completo") / "saida"
     treinar(saida)
+    return saida
+
+
+@pytest.fixture(scope="session")
+def treino_moe_completo(tmp_path_factory, treinar):
+    """Treino completo do MoE minúsculo (teste_cpu_moe.toml) no corpus mínimo."""
+    saida = tmp_path_factory.mktemp("moe_completo") / "saida"
+    treinar(saida, config=CONFIG_CPU_MOE)
     return saida

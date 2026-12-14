@@ -125,19 +125,28 @@ def conferir_compile(model, calc_loss, scaler, input_batch, target_batch):
     """|Δloss| e o pior ‖g_comp − g_eager‖ / ‖g_eager‖ entre a calc_loss_batch eager e a compilada.
 
     Mesmo lote e mesmos pesos, sem dropout (eval). As duas rodam sob autocast fp16, com o backward fora dele e a
-    loss escalada pelo GradScaler, como no passo de treino. A norma é a do tensor inteiro: há gradientes zero.
+    loss escalada pelo GradScaler, como no passo de treino. A loss é a total (no MoE, com a auxiliar). A norma é a do
+    tensor inteiro: há gradientes zero. Um gradiente None conta como zero, e um tensor com ‖g_eager‖ = 0 (ex.: um
+    especialista que nenhum token do lote escolheu) exige ‖g_comp‖ = 0, sem dividir 0 por 0.
     """
     model.eval()
     resultados = []
     for funcao in (calc_loss_batch, calc_loss):
         model.zero_grad(set_to_none=True)
         with torch.autocast(input_batch.device.type, dtype=torch.float16):
-            loss = funcao(input_batch, target_batch, model)
+            loss, _ = funcao(input_batch, target_batch, model)
         scaler.scale(loss).backward()
-        resultados.append((loss.item(), [p.grad.clone() for p in model.parameters()]))
+        resultados.append((loss.item(), [torch.zeros_like(p) if p.grad is None else p.grad.clone()
+                                         for p in model.parameters()]))
     (loss_eager, g_eager), (loss_comp, g_comp) = resultados
+    erros = []
+    for ge, gc in zip(g_eager, g_comp):
+        if ge.norm() == 0:  # um NaN em ge cai no else: NaN == 0 é falso
+            erros.append(torch.where(gc.norm() == 0, 0.0, float("inf")))
+        else:
+            erros.append((gc - ge).norm() / ge.norm())
     # torch.max, e não o max do Python, que ignora um NaN fora da 1ª posição: NaN tem de reprovar (NaN <= 1e-2 é falso)
-    pior = torch.stack([(gc - ge).norm() / ge.norm() for ge, gc in zip(g_eager, g_comp)]).max().item()
+    pior = torch.stack(erros).max().item()
     return abs(loss_comp - loss_eager), pior
 
 

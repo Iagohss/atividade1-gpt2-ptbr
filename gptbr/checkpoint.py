@@ -6,8 +6,11 @@ import torch
 
 
 def estado_treino(model, optimizer, scaler, passos_concluidos, tokens_vistos, tempo_s, cfg,
-                  sha256_permutacao, sha256_tokenizador, log_csv):
-    """Estado de treino só com tipos aceitos por torch.load(weights_only=True)."""
+                  sha256_permutacao, sha256_tokenizador, log_csv, moe_csv):
+    """Estado de treino só com tipos aceitos por torch.load(weights_only=True).
+
+    log_csv e moe_csv: o texto dos CSVs até este passo, regravado na retomada; moe_csv é None no vanilla.
+    """
     return {
         "modelo": model.state_dict(),
         "otimizador": optimizer.state_dict(),
@@ -22,6 +25,7 @@ def estado_treino(model, optimizer, scaler, passos_concluidos, tokens_vistos, te
         "sha256_permutacao": sha256_permutacao,
         "sha256_tokenizador": sha256_tokenizador,
         "log_csv": log_csv,
+        "moe_csv": moe_csv,
     }
 
 

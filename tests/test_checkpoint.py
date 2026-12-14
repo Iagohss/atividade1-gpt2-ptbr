@@ -33,7 +33,7 @@ def passo(model, optimizer, scaler, estourar=False):
 
 def estado(model, optimizer, scaler, passos):
     return estado_treino(model, optimizer, scaler, passos, passos * 16, 1.5 * passos, {"seed": 1},
-                         "perm", "tok", f"passo\n{passos}\n")
+                         "perm", "tok", f"passo\n{passos}\n", f"passo,tokens\n{passos},{passos * 16}\n")
 
 
 def test_ida_e_volta_preserva_tudo(tmp_path):
@@ -53,7 +53,7 @@ def test_ida_e_volta_preserva_tudo(tmp_path):
     assert scaler2.state_dict() == scaler.state_dict()
     assert torch.equal(torch.get_rng_state(), salvo["rng_cpu"])
     for chave in ["passos_concluidos", "tokens_vistos", "tempo_s", "config", "sha256_permutacao",
-                  "sha256_tokenizador", "log_csv"]:
+                  "sha256_tokenizador", "log_csv", "moe_csv"]:
         assert lido[chave] == salvo[chave]
 
 

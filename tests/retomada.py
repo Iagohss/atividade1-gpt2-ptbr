@@ -3,8 +3,9 @@
 Uso: python tests/retomada.py --config configs/teste_cpu.toml --corpus <dir> --cache-dir <cache> [--dispositivo cpu|cuda]
 
 O nome não começa com test_, então o pytest não o coleta. Cada sessão de treino é um subprocesso do
-train.py, como sessões diferentes do Colab. Em CPU a igualdade tem de ser exata; com CUDA, roda A
-duas vezes para medir o ruído da GPU. A pasta temporária não é apagada (o evaluate.py usa o final.pt).
+train.py, como sessões diferentes do Colab. Em CPU a igualdade tem de ser exata (com MoE, também a do
+moe.csv); com CUDA, roda A duas vezes para medir o ruído da GPU. A pasta temporária não é apagada (o
+evaluate.py usa o final.pt).
 """
 import argparse
 import csv
@@ -167,6 +168,15 @@ def main():
             assert dif == 0, f"{nome}: o log difere (maior diferença {dif:.3e}; na loss, {max_dif(a, B, passos, LOSSES):.3e})"
         assert all(torch.equal(final_a[k], final_b[k]) for k in final_a), "pesos finais diferem"
         assert sha_a == sha_b, "SHA-256 dos final.pt diferem"
+        if "moe" in cfg["modelo"]:  # o moe.csv vai no checkpoint e é regravado na retomada, como o log.csv
+            moe_a = ler_csv(os.path.join(tmp, "A1", "moe.csv"))  # ler_csv recusa passo repetido
+            moe_b = ler_csv(os.path.join(tmp, "B", "moe.csv"))
+            colunas = list(moe_a[total])  # nenhuma coluna do moe.csv depende do relógio
+            faltam = sorted(set(moe_a) - set(moe_b))  # uma retomada que não restaura o moe.csv perde as linhas antigas
+            assert sorted(moe_b) == sorted(moe_a), f"o moe.csv de B tem outros passos (faltam {faltam[:5]}...)"
+            dif = max_dif(moe_a, moe_b, sorted(moe_a), colunas)
+            assert dif == 0, f"moe.csv difere (maior diferença {dif:.3e})"
+            print(f"OK: as {len(moe_a)} linhas do moe.csv ({len(colunas)} colunas) são idênticas em A1 e B")
         print(f"OK: passos refeitos {list(refeitos1)} e {list(refeitos2)}, as {len(A1)} linhas do CSV "
               f"({', '.join(COMPARADAS)}) e os pesos finais são idênticos; SHA-256 dos final.pt = {sha_a}")
     else:
