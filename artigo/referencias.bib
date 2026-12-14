@@ -1,0 +1,163 @@
+% Referências do artigo (estilo sbc.bst, derivado do apalike: põe os títulos em minúsculas, então nomes próprios
+% e siglas vão entre chaves; não imprime url nem doi, então os endereços vão em howpublished ou note).
+% Listas com mais de 6 autores ficam com os 3 primeiros e "others" (sai "et al."), para caber em 8 páginas.
+% Metadados conferidos em 2026-12-14 no arXiv, nos anais (NeurIPS, ICLR, JMLR, PMLR, ACM) e no Crossref.
+
+@inproceedings{vaswani2017attention,
+  author    = {Ashish Vaswani and Noam Shazeer and Niki Parmar and others},
+  title     = {Attention Is All You Need},
+  booktitle = {Advances in Neural Information Processing Systems 30},
+  pages     = {5998--6008},
+  year      = {2017}
+}
+
+@techreport{radford2019language,
+  author      = {Alec Radford and Jeffrey Wu and Rewon Child and David Luan and Dario Amodei and Ilya Sutskever},
+  title       = {Language Models are Unsupervised Multitask Learners},
+  institution = {OpenAI},
+  year        = {2019}
+}
+
+@book{raschka2024build,
+  author    = {Sebastian Raschka},
+  title     = {Build a Large Language Model (From Scratch)},
+  publisher = {Manning Publications},
+  year      = {2024}
+}
+
+@article{jacobs1991adaptive,
+  author  = {Robert A. Jacobs and Michael I. Jordan and Steven J. Nowlan and Geoffrey E. Hinton},
+  title   = {Adaptive Mixtures of Local Experts},
+  journal = {Neural Computation},
+  volume  = {3},
+  number  = {1},
+  pages   = {79--87},
+  year    = {1991}
+}
+
+@inproceedings{shazeer2017outrageously,
+  author    = {Noam Shazeer and Azalia Mirhoseini and Krzysztof Maziarz and others},
+  title     = {Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer},
+  booktitle = {Proc. ICLR},
+  year      = {2017}
+}
+
+@article{lepikhin2020gshard,
+  author  = {Dmitry Lepikhin and HyoukJoong Lee and Yuanzhong Xu and others},
+  title   = {{GShard}: Scaling Giant Models with Conditional Computation and Automatic Sharding},
+  journal = {arXiv preprint arXiv:2006.16668},
+  year    = {2020}
+}
+
+@article{fedus2022switch,
+  author  = {William Fedus and Barret Zoph and Noam Shazeer},
+  title   = {{Switch Transformers}: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity},
+  journal = {Journal of Machine Learning Research},
+  volume  = {23},
+  number  = {120},
+  pages   = {1--39},
+  year    = {2022}
+}
+
+@article{zoph2022stmoe,
+  author  = {Barret Zoph and Irwan Bello and Sameer Kumar and others},
+  title   = {{ST-MoE}: Designing Stable and Transferable Sparse Expert Models},
+  journal = {arXiv preprint arXiv:2202.08906},
+  year    = {2022}
+}
+
+@article{jiang2024mixtral,
+  author  = {Albert Q. Jiang and Alexandre Sablayrolles and Antoine Roux and others},
+  title   = {{Mixtral} of Experts},
+  journal = {arXiv preprint arXiv:2401.04088},
+  year    = {2024}
+}
+
+@article{yang2025qwen3,
+  author  = {An Yang and Anfeng Li and Baosong Yang and others},
+  title   = {{Qwen3} Technical Report},
+  journal = {arXiv preprint arXiv:2505.09388},
+  year    = {2025}
+}
+
+@article{su2021roformer,
+  author  = {Jianlin Su and Yu Lu and Shengfeng Pan and Ahmed Murtadha and Bo Wen and Yunfeng Liu},
+  title   = {{RoFormer}: Enhanced Transformer with Rotary Position Embedding},
+  journal = {arXiv preprint arXiv:2104.09864},
+  year    = {2021}
+}
+
+@inproceedings{press2022train,
+  author    = {Ofir Press and Noah A. Smith and Mike Lewis},
+  title     = {Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation},
+  booktitle = {Proc. ICLR},
+  year      = {2022}
+}
+
+@misc{biderman2021rotary,
+  author       = {Stella Biderman and Sid Black and Charles Foster and others},
+  title        = {Rotary Embeddings: A Relative Revolution},
+  howpublished = {Blog da EleutherAI, \url{https://blog.eleuther.ai/rotary-embeddings/}},
+  year         = {2021}
+}
+
+@inproceedings{micikevicius2018mixed,
+  author    = {Paulius Micikevicius and Sharan Narang and Jonah Alben and others},
+  title     = {Mixed Precision Training},
+  booktitle = {Proc. ICLR},
+  year      = {2018}
+}
+
+@inproceedings{loshchilov2019decoupled,
+  author    = {Ilya Loshchilov and Frank Hutter},
+  title     = {Decoupled Weight Decay Regularization},
+  booktitle = {Proc. ICLR},
+  year      = {2019}
+}
+
+@inproceedings{dao2022flashattention,
+  author    = {Tri Dao and Daniel Y. Fu and Stefano Ermon and Atri Rudra and Christopher R{\'e}},
+  title     = {{FlashAttention}: Fast and Memory-Efficient Exact Attention with {IO}-Awareness},
+  booktitle = {Advances in Neural Information Processing Systems 35},
+  pages     = {16344--16359},
+  year      = {2022}
+}
+
+@inproceedings{dao2024flashattention2,
+  author    = {Tri Dao},
+  title     = {{FlashAttention-2}: Faster Attention with Better Parallelism and Work Partitioning},
+  booktitle = {Proc. ICLR},
+  year      = {2024}
+}
+
+@article{rabe2021self,
+  author  = {Markus N. Rabe and Charles Staats},
+  title   = {Self-attention Does Not Need {$O(n^2)$} Memory},
+  journal = {arXiv preprint arXiv:2112.05682},
+  year    = {2021}
+}
+
+@inproceedings{ansel2024pytorch,
+  author    = {Jason Ansel and Edward Yang and Horace He and others},
+  title     = {{PyTorch} 2: Faster Machine Learning Through Dynamic {Python} Bytecode Transformation and Graph
+               Compilation},
+  booktitle = {Proc. ASPLOS '24, Volume 2},
+  pages     = {929--947},
+  publisher = {ACM},
+  year      = {2024}
+}
+
+@article{kaplan2020scaling,
+  author  = {Jared Kaplan and Sam McCandlish and Tom Henighan and others},
+  title   = {Scaling Laws for Neural Language Models},
+  journal = {arXiv preprint arXiv:2001.08361},
+  year    = {2020}
+}
+
+@inproceedings{clark2022unified,
+  author    = {Aidan Clark and Diego de las Casas and Aurelia Guy and others},
+  title     = {Unified Scaling Laws for Routed Language Models},
+  booktitle = {Proc. ICML, PMLR 162},
+  pages     = {4057--4086},
+  year      = {2022}
+}
