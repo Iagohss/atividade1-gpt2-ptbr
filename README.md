@@ -32,23 +32,21 @@ fixa versões dos pacotes que o Colab e o Kaggle já trazem.
 
 **Corpus.** Fica fora do repositório. Localmente, em `../corpus/corpus_ufcg_introducoes_alunos/`, com
 `train.txt`, `val.txt` e `tokenizer_16k/`. No Colab, o notebook baixa o zip do professor e o extrai em
-`/content/corpus`. No Kaggle, ele usa o corpus anexado como dataset (em `/kaggle/input`) ou o baixa em
-`/tmp/corpus`.
+`/content/corpus`.
 
-**Colab e Kaggle.** O roteiro de execução é `notebooks/atividade1_colab.ipynb`: detecta o ambiente, confere o
-torch, baixa o corpus, obtém o código e imprime a impressão digital dele, roda a seção da Etapa 1 (benchmark,
-teste de retomada na GPU, varredura de `peak_lr` e zip das saídas), os testes, o antes e o depois dos 4
-problemas do notebook do professor e o treino. No Colab, a saída vai para o Drive
-(`MyDrive/Atividade1_checkpoints`); no Kaggle, para `/kaggle/working`, com *Settings › Persistence ›
-Files only* ligado. O torch precisa ser o 2.9 ou mais novo (opção `backward_pass_autocast`, seção 4).
+**Colab.** O notebook `notebooks/atividade1_colab.ipynb` roda os experimentos em ordem, numa T4: ambiente,
+testes, Treino 1 (benchmark e checkpoint já versionados, sem treinar de novo), treinos 2 e 3 (MoE), com a ablação e o
+vanilla da mesma sessão, treino 4 (RoPE), BPB na validação, extrapolação, análise dos especialistas, curvas e o zip das saídas. Cada
+treino é um comando da seção 2. A saída vai para o Drive (`MyDrive/Atividade1_checkpoints`), e rodar uma célula
+de novo só faz o que falta. O torch precisa ser o 2.9 ou mais novo (opção `backward_pass_autocast`, seção 4).
 
 **Mesma plataforma.** O benchmark e todos os treinos rodam na mesma plataforma, a T4 do Colab: os tokens/s e a
 memória de pico do vanilla vão ser comparados com os dos MoE, e números de GPUs diferentes não se comparam.
 
 ## 2. Um comando por experimento
 
-Todos os comandos rodam da raiz do repositório. `<corpus>` é a pasta do corpus; `<saída>` é o Drive ou o
-`/kaggle/working`.
+Todos os comandos rodam da raiz do repositório. `<corpus>` é a pasta do corpus; `<saída>` é a pasta do Drive
+(`/content/drive/MyDrive/Atividade1_checkpoints` no Colab).
 
 | O quê | Comando |
 |---|---|
@@ -68,7 +66,7 @@ Todos os comandos rodam da raiz do repositório. `<corpus>` é a pasta do corpus
 | Dump do roteamento de um MoE na validação | `python analisar_moe.py dump --ckpt <saída>/runs/<nome>/final.pt --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/<nome>` |
 | Utilização e especialização dos especialistas | `python analisar_moe.py analisar --run runs/<nome> --data-dir <corpus> --cache-dir cache` |
 | Curvas e tabela de várias execuções | `python comparar.py runs/peak_4e-4 runs/peak_8e-4 runs/peak_1.6e-3 runs/peak_3.2e-3 runs/peak_6.4e-3 runs/peak_1.28e-2 --saida runs/varredura_lr/curvas` |
-| Curvas e tabela dos MoE contra o vanilla | `python comparar.py runs/vanilla runs/moe_ativos runs/moe_totais runs/moe_totais_sem_aux --saida runs/etapa2/curvas` |
+| Curvas e tabela dos treinos | `python comparar.py runs/vanilla runs/vanilla_etapa2 runs/moe_ativos runs/moe_totais runs/moe_totais_sem_aux runs/rope --saida runs/comparacao/curvas` |
 | Impressão digital do código | `LC_ALL=C sha256sum analisar_moe.py benchmark.py comparar.py evaluate.py gptbr/*.py train.py \| sha256sum` |
 
 Com `--resume`, o mesmo comando inicia o treino (se não há checkpoint) ou o retoma do checkpoint mais
@@ -263,8 +261,8 @@ Em qualquer caso, registre o SHA-256 na tabela da seção 3 antes do prazo e con
 
 Copie de `<saída>/runs/<nome>/` para `runs/<nome>/` do repositório: `log.csv`, `ambiente.jsonl`,
 `parametros.json`, `amostras.txt` e `final.sha256`. Os checkpoints de retomada (`ckpt/`) ficam de fora. No
-Colab esses arquivos ficam no Drive; no Kaggle, no *Output*. A última célula do notebook os lista e confere
-o hash.
+Colab esses arquivos ficam no Drive. A última célula do notebook junta esses arquivos no `saidas.zip` e imprime
+o SHA-256 de cada `final.pt`.
 
 ## 8. Treino 1: otimizações, benchmark e varredura de `peak_lr`
 
