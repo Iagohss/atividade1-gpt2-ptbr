@@ -1,9 +1,11 @@
 """Avalia um checkpoint final num arquivo de texto: loss, perplexidade e bits por byte (BPB).
 
-Uso: python evaluate.py --ckpt <final.pt> --arquivo <txt> --tokenizer <tokenizer.json>
+Uso: python evaluate.py --ckpt <final.pt> --arquivo <txt> --tokenizer <tokenizer.json> [--contexto N]
 
 O texto passa pela mesma pré-tokenização do treino (documentos separados por <|endoftext|>) e é
 avaliado em janelas sem sobreposição do tamanho do contexto, em fp32, pela mesma função da validação.
+Com --contexto N, as janelas têm N tokens (a extrapolação do treino 4: só o modelo com RoPE roda acima
+do contexto do treino).
 """
 import argparse
 import sys
@@ -20,6 +22,7 @@ def main(argv=None):
     parser.add_argument("--ckpt", required=True, help="final.pt gravado pelo train.py")
     parser.add_argument("--arquivo", required=True, help="texto a avaliar, no formato do val.txt")
     parser.add_argument("--tokenizer", required=True, help="tokenizer.json usado no treino")
+    parser.add_argument("--contexto", type=int, help="tokens por janela; o padrão é o contexto do treino")
     args = parser.parse_args(argv)
 
     final = torch.load(args.ckpt, map_location="cpu", weights_only=True)
@@ -33,11 +36,14 @@ def main(argv=None):
 
     with open(args.arquivo, encoding="utf-8") as f:
         ids = tokenizar_documentos(f.read(), tokenizador)
-    contexto = cfg["modelo"]["context_length"]
-    loader = criar_loader_val(GPTDatasetTokens(ids, contexto, contexto), cfg["treino"]["batch_size"])
+    contexto = args.contexto or cfg["modelo"]["context_length"]
+    # Os tokens por lote do treino (64 × 256), para caber na T4: 32 janelas de 512 e 16 de 1024
+    batch_size = cfg["treino"]["batch_size"] * cfg["modelo"]["context_length"] // contexto
+    loader = criar_loader_val(GPTDatasetTokens(ids, contexto, contexto), batch_size)
     r = avaliar(model, loader, tabela_bytes_por_token(tokenizador))  # fora de autocast: fp32
     print(f"checkpoint: {args.ckpt}")
     print(f"sha256: {sha256_arquivo(args.ckpt)}")
+    print(f"contexto: {contexto}")
     print(f"tokens avaliados: {r['tokens']}")
     print(f"bytes avaliados: {r['bytes']}")
     print(f"loss: {r['loss']!r}")

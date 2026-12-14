@@ -259,7 +259,7 @@ def main(argv=None):
     grupos = {nome: {"tensores": len(g["params"]), "parametros": sum(p.numel() for p in g["params"])}
               for nome, g in zip(["com_decay", "sem_decay"], optimizer.param_groups)}
     with open(os.path.join(args.out, "parametros.json"), "w", encoding="utf-8") as f:
-        json.dump({**contar_parametros(model), **grupos}, f, indent=2)
+        json.dump({**contar_parametros(model, contexto), **grupos}, f, indent=2)
 
     if cuda:
         torch.cuda.reset_peak_memory_stats()

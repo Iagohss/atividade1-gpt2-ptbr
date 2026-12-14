@@ -218,7 +218,8 @@ def test_troca_do_ff_mantem_pesos_e_rng_do_vanilla_e_camadas_diferentes(cfg_base
                              flops_por_token_teoricos=12_402_688, flops_por_token_executados=15_548_416)),
 ])
 def test_contagens_e_flops_da_config_base(nome, esperado):
-    n = contar_parametros(construir_modelo(ler_config(os.path.join(CONFIGS, nome))))
+    cfg = ler_config(os.path.join(CONFIGS, nome))
+    n = contar_parametros(construir_modelo(cfg), cfg["modelo"]["context_length"])
     assert {k: n[k] for k in esperado} == esperado
 
 

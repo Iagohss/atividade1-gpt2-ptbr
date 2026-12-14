@@ -55,3 +55,9 @@ def test_configs_moe_so_mudam_a_tabela_moe(cfg_base):
 
 def test_teste_cpu_moe_so_acrescenta_a_tabela_moe():
     assert chaves_diferentes(ler("teste_cpu.toml"), ler("teste_cpu_moe.toml")) == {"modelo.moe"}
+
+
+def test_rope_so_acrescenta_a_chave_rope(cfg_base):
+    # O treino 4 é a vanilla.toml mais rope = true: mesmo pipeline, cronograma, seed e lotes
+    assert chaves_diferentes(cfg_base, ler("rope.toml")) == {"modelo.rope"}
+    assert ler("rope.toml")["modelo"]["rope"] is True

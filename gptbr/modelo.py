@@ -8,8 +8,11 @@
 #   - MultiHeadAttention: pkg/llms_from_scratch/ch03.py, linhas 98-151
 #   - LayerNorm, GELU, FeedForward, TransformerBlock e GPTModel: pkg/llms_from_scratch/ch04.py, linhas 11-104
 #   - generate_text_simple: pkg/llms_from_scratch/ch04.py, linhas 107-130
-# Modificações deste arquivo: junta os dois trechos e acrescenta, no fim, MultiHeadAttentionSDPA,
-# MoEFeedForward, construir_modelo e contar_parametros (código novo da Atividade 1).
+#   - compute_rope_params e apply_rope: pkg/llms_from_scratch/qwen3.py, linhas 384-424 (no início da seção
+#     "Código novo", junto do código que as usa)
+# Modificações deste arquivo: junta os trechos e acrescenta, no fim, MultiHeadAttentionSDPA,
+# MultiHeadAttentionRoPE, GPTModelRoPE, MoEFeedForward, construir_modelo e contar_parametros (código novo da
+# Atividade 1).
 
 import torch
 import torch.nn as nn
@@ -198,6 +201,55 @@ def generate_text_simple(model, idx, max_new_tokens, context_size):
 ######################
 
 
+# compute_rope_params e apply_rope: cópia sem mudança de pkg/llms_from_scratch/qwen3.py, linhas 384-424. O layout é o
+# de metades (o da Hugging Face): a dimensão j de cada cabeça forma par com a j + head_dim/2. O RoFormer (Su et al.,
+# 2021) junta dimensões vizinhas (2j, 2j + 1). Os dois são equivalentes: uma permutação fixa das saídas de W_query e
+# W_key, que são aprendidos, leva um no outro, e o q·k não muda.
+
+
+def compute_rope_params(head_dim, theta_base=10_000, context_length=4096, dtype=torch.float32):
+    assert head_dim % 2 == 0, "Embedding dimension must be even"
+
+    # Compute the inverse frequencies
+    inv_freq = 1.0 / (theta_base ** (torch.arange(0, head_dim, 2, dtype=dtype)[: (head_dim // 2)].float() / head_dim))
+
+    # Generate position indices
+    positions = torch.arange(context_length, dtype=dtype)
+
+    # Compute the angles
+    angles = positions.unsqueeze(1) * inv_freq.unsqueeze(0) # Shape: (context_length, head_dim // 2)
+
+    # Expand angles to match the head_dim
+    angles = torch.cat([angles, angles], dim=1)  # Shape: (context_length, head_dim)
+
+    # Precompute sine and cosine
+    cos = torch.cos(angles)
+    sin = torch.sin(angles)
+
+    return cos, sin
+
+
+def apply_rope(x, cos, sin):
+    # x: (batch_size, num_heads, seq_len, head_dim)
+    batch_size, num_heads, seq_len, head_dim = x.shape
+    assert head_dim % 2 == 0, "Head dimension must be even"
+
+    # Split x into first half and second half
+    x1 = x[..., : head_dim // 2]  # First half
+    x2 = x[..., head_dim // 2:]  # Second half
+
+    # Adjust sin and cos shapes
+    cos = cos[:seq_len, :].unsqueeze(0).unsqueeze(0)  # Shape: (1, 1, seq_len, head_dim)
+    sin = sin[:seq_len, :].unsqueeze(0).unsqueeze(0)
+
+    # Apply the rotary transformation
+    rotated = torch.cat((-x2, x1), dim=-1)
+    x_rotated = (x * cos) + (rotated * sin)
+
+    # It's ok to use lower-precision after applying cos and sin rotation
+    return x_rotated.to(dtype=x.dtype)
+
+
 class MultiHeadAttentionSDPA(nn.Module):
     """MultiHeadAttention do livro com só o núcleo trocado por scaled_dot_product_attention (SDPA).
 
@@ -241,6 +293,66 @@ class MultiHeadAttentionSDPA(nn.Module):
         context_vec = self.out_proj(context_vec)
 
         return context_vec
+
+
+class MultiHeadAttentionRoPE(MultiHeadAttentionSDPA):
+    """MultiHeadAttentionSDPA com RoPE (treino 4): keys e queries giradas pela posição antes do SDPA.
+
+    Segue a MultiHeadAttention com RoPE do livro (ch05/07_gpt_to_llama/converting-gpt-to-llama2.ipynb, célula
+    d81a441e): cos e sin em buffers do próprio módulo e a rotação logo depois do transpose. O forward é o da
+    MultiHeadAttentionSDPA com as duas linhas da rotação.
+    """
+    def __init__(self, d_in, d_out, dropout, num_heads, qkv_bias=False):
+        super().__init__(d_in, d_out, dropout, num_heads, qkv_bias)
+        # Padrão do livro: base 10.000 (a do RoFormer) e 4.096 posições, o que cobre a avaliação em 512 e 1024.
+        # persistent=False: fora do state_dict, que fica igual ao da MultiHeadAttentionSDPA
+        cos, sin = compute_rope_params(self.head_dim)
+        self.register_buffer("cos", cos, persistent=False)
+        self.register_buffer("sin", sin, persistent=False)
+
+    def forward(self, x):
+        b, num_tokens, d_in = x.shape
+
+        keys = self.W_key(x)
+        queries = self.W_query(x)
+        values = self.W_value(x)
+
+        keys = keys.view(b, num_tokens, self.num_heads, self.head_dim).transpose(1, 2)
+        queries = queries.view(b, num_tokens, self.num_heads, self.head_dim).transpose(1, 2)
+        values = values.view(b, num_tokens, self.num_heads, self.head_dim).transpose(1, 2)
+
+        # Gira keys e queries, e não values: a posição entra só nos pesos de atenção, pelo q·k, que passa a depender
+        # só da distância entre as posições. Girar v poria na saída a posição absoluta de cada token
+        keys = apply_rope(keys, self.cos, self.sin)
+        queries = apply_rope(queries, self.cos, self.sin)
+
+        context_vec = torch.nn.functional.scaled_dot_product_attention(
+            queries, keys, values, is_causal=True, dropout_p=self.dropout_p if self.training else 0.0)
+
+        context_vec = context_vec.transpose(1, 2).reshape(b, num_tokens, self.d_out)
+        context_vec = self.out_proj(context_vec)
+
+        return context_vec
+
+
+class GPTModelRoPE(GPTModel):
+    """GPTModel do livro sem o embedding posicional aprendido (treino 4): a posição entra só pelo RoPE, na atenção.
+
+    O forward é o do GPTModel sem a soma do pos_embeds, como o Llama2Model do livro
+    (ch05/07_gpt_to_llama/converting-gpt-to-llama2.ipynb, célula cf8240fe), mas com o drop_emb do GPT.
+    """
+    def __init__(self, cfg):
+        super().__init__(cfg)
+        # Apagado depois de criado: o pos_emb consome o RNG como no vanilla, e o resto começa com os mesmos pesos
+        del self.pos_emb
+
+    def forward(self, in_idx):
+        tok_embeds = self.tok_emb(in_idx)
+        x = self.drop_emb(tok_embeds)
+        x = self.trf_blocks(x)
+        x = self.final_norm(x)
+        logits = self.out_head(x)
+        return logits
 
 
 class MoEFeedForward(nn.Module):
@@ -310,17 +422,22 @@ class MoEFeedForward(nn.Module):
 def construir_modelo(cfg):
     """GPT-2 do livro com a seção [modelo] da config.
 
-    Com atencao = "sdpa", troca a atenção de cada bloco; com a tabela [modelo.moe], troca o FeedForward de cada bloco
-    por uma MoEFeedForward.
+    Com atencao = "sdpa", troca a atenção de cada bloco; com rope = true, a troca é pela MultiHeadAttentionRoPE, e o
+    modelo não tem o pos_emb; com a tabela [modelo.moe], troca o FeedForward de cada bloco por uma MoEFeedForward.
     """
     m = cfg["modelo"]
     assert m["atencao"] in ("livro", "sdpa"), f"atencao desconhecida: {m['atencao']!r}"
-    model = GPTModel(m)  # sempre o modelo do livro: mesma inicialização e mesmo consumo do RNG em todas as variantes
+    rope = m.get("rope", False)  # get: as configs salvas nos final.pt anteriores ao treino 4 não têm a chave
+    assert m["atencao"] == "sdpa" or not rope, "o RoPE só tem a variante com SDPA"
+    # Sempre o modelo do livro (no RoPE, sem o pos_emb depois de criado): mesma inicialização e mesmo consumo do RNG
+    # em todas as variantes
+    model = GPTModelRoPE(m) if rope else GPTModel(m)
     if m["atencao"] == "sdpa":
+        atencao = MultiHeadAttentionRoPE if rope else MultiHeadAttentionSDPA
         for bloco in model.trf_blocks:
             with torch.random.fork_rng(devices=[]):  # a troca não consome o RNG global da CPU
-                sdpa = MultiHeadAttentionSDPA(d_in=m["emb_dim"], d_out=m["emb_dim"], dropout=m["drop_rate"],
-                                              num_heads=m["n_heads"], qkv_bias=m["qkv_bias"])
+                sdpa = atencao(d_in=m["emb_dim"], d_out=m["emb_dim"], dropout=m["drop_rate"],
+                               num_heads=m["n_heads"], qkv_bias=m["qkv_bias"])
             # Os pesos iniciais vêm da atenção do livro; strict: uma chave faltando ou sobrando dá erro
             sdpa.load_state_dict({k: v for k, v in bloco.att.state_dict().items() if k != "mask"}, strict=True)
             bloco.att = sdpa
@@ -336,15 +453,17 @@ def construir_modelo(cfg):
     return model
 
 
-def contar_parametros(model):
+def contar_parametros(model, n_ctx):
     """Parâmetros totais e ativos por token (com e sem embeddings e cabeça, e só do FFN) e FLOPs por token do forward.
 
     Num MoE, cada token passa por k dos E especialistas de cada camada: os outros E − k não contam como ativos. Os
     FLOPs seguem a convenção da Etapa 1: 2 por peso das matmuls (sem tok_emb e pos_emb, que são consultas a tabelas,
-    e com a cabeça de saída) mais 4 · n_layers · n_ctx · d de QKᵀ e AV com o contexto cheio.
+    e com a cabeça de saída) mais 4 · n_layers · n_ctx · d de QKᵀ e AV com o contexto cheio, com n_ctx o contexto do
+    treino (context_length da config). A rotação do RoPE é elemento a elemento e fica fora, como a GELU.
     """
     totais = sum(p.numel() for p in model.parameters())
-    sem_embeddings = totais - model.tok_emb.weight.numel() - model.pos_emb.weight.numel()
+    # tok_emb e pos_emb; o modelo com RoPE não tem o pos_emb
+    sem_embeddings = totais - sum(e.weight.numel() for e in model.modules() if isinstance(e, nn.Embedding))
     moes = [m for m in model.modules() if isinstance(m, MoEFeedForward)]
     # Por camada MoE, os E − k especialistas que o token não usa (todos do mesmo tamanho que o primeiro)
     inativos = sum((m.E - m.k) * sum(p.numel() for p in m.especialistas[0].parameters()) for m in moes)
@@ -352,7 +471,7 @@ def contar_parametros(model):
                          for m in moes)
     ffn = sum(p.numel() for bloco in model.trf_blocks for p in bloco.ff.parameters())
     pesos_matmul = sum(c.weight.numel() for c in model.modules() if isinstance(c, nn.Linear))
-    n_ctx, d = model.pos_emb.weight.shape
+    d = model.tok_emb.embedding_dim
     atencao = 4 * len(model.trf_blocks) * n_ctx * d  # QKᵀ e AV: 2 matmuls × 2 FLOPs × n_ctx × d por camada
     return {
         "totais": totais,

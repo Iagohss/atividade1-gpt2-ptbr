@@ -62,7 +62,9 @@ Todos os comandos rodam da raiz do repositório. `<corpus>` é a pasta do corpus
 | Ablação: treino 3 sem a loss de balanceamento | `python train.py --config configs/moe_totais_sem_aux.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/moe_totais_sem_aux --resume` |
 | LR de reserva (só se o treino 2 ou o 3 divergir; seção 10) | `python train.py --config configs/moe_<ativos\|totais>_lr<3.2e-3\|1.6e-3>.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/moe_<ativos\|totais>_lr<valor> --resume` |
 | Vanilla da mesma sessão dos MoE (só tokens/s, memória e tempo) | `python train.py --config configs/vanilla.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/vanilla_etapa2 --resume` |
+| Treino 4: RoPE no lugar do embedding posicional aprendido | `python train.py --config configs/rope.toml --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/rope --resume` |
 | BPB de um checkpoint | `python evaluate.py --ckpt <saída>/runs/vanilla/final.pt --arquivo <corpus>/val.txt --tokenizer <corpus>/tokenizer_16k/tokenizer.json` |
+| Extrapolação do RoPE: BPB em janelas de `<N>` = 256, 512 e 1024 tokens, um comando por valor | `python evaluate.py --ckpt <saída>/runs/rope/final.pt --arquivo <corpus>/val.txt --tokenizer <corpus>/tokenizer_16k/tokenizer.json --contexto <N> > <saída>/runs/rope/evaluate_val_ctx<N>.txt` |
 | Dump do roteamento de um MoE na validação | `python analisar_moe.py dump --ckpt <saída>/runs/<nome>/final.pt --data-dir <corpus> --cache-dir <saída>/cache --out <saída>/runs/<nome>` |
 | Utilização e especialização dos especialistas | `python analisar_moe.py analisar --run runs/<nome> --data-dir <corpus> --cache-dir cache` |
 | Curvas e tabela de várias execuções | `python comparar.py runs/peak_4e-4 runs/peak_8e-4 runs/peak_1.6e-3 runs/peak_3.2e-3 runs/peak_6.4e-3 runs/peak_1.28e-2 --saida runs/varredura_lr/curvas` |
@@ -96,7 +98,10 @@ gravado depois dela.
 
 O `evaluate.py` imprime loss, perplexidade, BPB, os tokens e bytes avaliados e o SHA-256 do checkpoint, e
 aborta se o `tokenizer.json` não for o do treino. Ele constrói o modelo pela config salva no checkpoint, com
-a atenção do livro ou a SDPA.
+a atenção do livro ou a SDPA. Com `--contexto N`, as janelas têm N tokens, e o lote cai na mesma proporção, para
+manter os 64 × 256 tokens por lote do treino (32 janelas de 512, 16 de 1024). Só o modelo com RoPE roda acima de
+256: os outros têm só 256 posições no `pos_emb`. No val, as janelas de 256, 512 e 1024 cobrem os mesmos 1.575.936
+tokens; muda só o contexto que cada token vê.
 
 O `benchmark.py` grava em `<saída>/runs/benchmark/`: `benchmark.csv` (uma linha por configuração, sobrescrito a
 cada execução), `perfil_<config>.txt` (com `--perfil`) e `backends_sdpa.txt` (seção 8). O `comparar.py` lê o
@@ -240,6 +245,15 @@ código do livro (`ch04/07_moe`, `qwen3.py`); a camada é `gptbr/modelo.py:MoEFe
 - `gptbr/modelo.py:MultiHeadAttentionSDPA` é derivada da `MultiHeadAttention` do livro: as mesmas projeções e
   o mesmo reshape, com o núcleo trocado por `scaled_dot_product_attention` (código novo, abaixo da marca
   "Código novo (Atividade 1)").
+- `gptbr/modelo.py`: `compute_rope_params` e `apply_rope`, copiados sem mudança de `pkg/llms_from_scratch/qwen3.py`,
+  linhas 384-424 (no início da seção "Código novo"). Usam o layout de metades da Hugging Face: a dimensão j de cada
+  cabeça forma par com a j + 32. O RoFormer (Su et al., 2021) e o Llama original juntam dimensões vizinhas
+  (2j, 2j + 1). Os dois layouts são equivalentes, porque uma permutação fixa das saídas de `W_query` e `W_key`, que
+  são aprendidos, leva um no outro. A `MultiHeadAttentionRoPE` (código novo) é a `MultiHeadAttentionSDPA` com o RoPE
+  posto como na `MultiHeadAttention` de `ch05/07_gpt_to_llama/converting-gpt-to-llama2.ipynb` (célula `d81a441e`):
+  cos e sin em buffers do módulo (aqui com `persistent=False`) e a rotação de keys e queries logo depois do
+  transpose. O `GPTModelRoPE` (código novo) é o `GPTModel` sem o `pos_emb`, como o `Llama2Model` do mesmo notebook
+  (célula `cf8240fe`), mas com o `drop_emb`.
 - `train.py:lr_no_passo` reescreve como função as fórmulas de `pkg/llms_from_scratch/appendix_d.py:37-53`, e
   `train.py:calc_loss_batch` é o `calc_loss_batch` do cap. 5 sem o `.to(device)`.
 - `gptbr/dados.py` reaproveita do notebook do professor (`atividade1_inicio.ipynb`) o `TokenizadorUFCG`
